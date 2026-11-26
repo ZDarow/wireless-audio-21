@@ -1978,6 +1978,10 @@ td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; }
 <div class="card">
 <h2>Система</h2>
 <div class="row">
+<label>Версия прошивки</label>
+<div class="val mono" id="fwVersionVal">—</div>
+</div>
+<div class="row">
 <label>OTA URL прошивки</label>
 <input type="text" id="otaUrl" placeholder="http://192.168.1.100/firmware.bin">
 </div>
@@ -1989,6 +1993,12 @@ td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; }
 <button onclick="doFactoryReset()" class="danger secondary">Сброс к заводским настройкам</button>
 <button onclick="doOta()" class="warning">OTA по URL</button>
 <button onclick="doOtaFile()" class="warning">OTA файл</button>
+<button onclick="showLogs()" class="secondary">Показать логи</button>
+</div>
+<div class="card" id="logsCard" style="display:none;">
+<h2>Логи системы</h2>
+<pre id="logsContent"></pre>
+<button onclick="hideLogs()" class="secondary">Закрыть логи</button>
 </div>
 </section>
 </main>
@@ -2044,7 +2054,20 @@ document.getElementById('hostVal').textContent = s.hostname;
 document.getElementById('wifiModeVal').textContent = s.wifiMode;
 document.getElementById('ipVal').textContent = s.ipAddress || '—';
 document.getElementById('connDot').style.background = s.wifiMode === 'sta' ? '#2a6' : '#a62';
+document.getElementById('fwVersionVal').textContent = s.firmwareVersion || '—';
 } catch (e) { toast('Ошибка загрузки статуса: ' + e.message, true); }
+}
+
+async function showLogs() {
+try {
+const logs = await api('/api/logs');
+document.getElementById('logsContent').textContent = typeof logs === 'string' ? logs : JSON.stringify(logs, null, 2);
+document.getElementById('logsCard').style.display = 'block';
+} catch (e) { toast('Ошибка загрузки логов: ' + e.message, true); }
+}
+
+function hideLogs() {
+document.getElementById('logsCard').style.display = 'none';
 }
 
 async function loadWifi() {

@@ -5,6 +5,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_app_desc.h"
 #include "cJSON.h"
 #include "web_server.h"
 
@@ -13,12 +14,14 @@ static constexpr uint32_t kSampleRate = 48000;
 
 int getStatusCallback(char* buf, size_t bufSize)
 {
+    const esp_app_desc_t* desc = esp_app_get_description();
+    const char* appVersion = desc ? desc->version : "unknown";
     int len = snprintf(buf, bufSize,
         "{\"sampleRate\":%" PRIu32 ",\"volume\":%d,\"crossoverHz\":%d,\"mute\":%s,"
         "\"i2sOn\":%s,\"jitterAvailable\":%" PRIu32 ",\"espNowSatellites\":2,"
         "\"satLeft\":\"%s\",\"satRight\":\"%s\",\"heartbeatsRx\":%" PRIu32 ","
         "\"hostname\":\"%s\",\"wifiApSsid\":\"%s\",\"wifiMode\":\"%s\","
-        "\"ipAddress\":\"%s\"}",
+        "\"ipAddress\":\"%s\",\"firmwareVersion\":\"%s\"}",
         kSampleRate, g_cfg.masterVolume, g_cfg.crossoverHz, g_cfg.mute ? "true" : "false",
         g_i2sOn ? "true" : "false", g_jitter ? g_jitter->available() : 0,
         g_leftOnline ? "online" : "offline",
@@ -26,7 +29,7 @@ int getStatusCallback(char* buf, size_t bufSize)
         g_heartbeatsRx.load(),
         g_cfg.hostname, g_cfg.wifiApSsid,
         g_wifi_inited ? (g_staIpAddr[0] ? "sta" : "ap") : "ap",
-        g_staIpAddr);
+        g_staIpAddr, appVersion);
     return len;
 }
 
