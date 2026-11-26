@@ -1455,6 +1455,8 @@ button:hover { background: #3b8; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button.secondary { background: #333; border: 1px solid #555; color: #ddd; margin-top: 12px; }
 button.secondary:hover { background: #444; }
+button.warning { background: #e8a33d; color: #000; }
+button.warning:hover { background: #ffb84d; }
 .network-list { margin-bottom: 16px; max-height: 200px; overflow-y: auto; border: 1px solid #333; border-radius: 6px; background: #222; }
 .network-item { padding: 10px 12px; border-bottom: 1px solid #333; cursor: pointer; font-size: 13px; color: #eee; }
 .network-item:last-child { border-bottom: none; }
@@ -1833,6 +1835,8 @@ button.secondary { background: #333; border: 1px solid #555; color: #ddd; }
 button.secondary:hover { background: #444; }
 button.danger { background: #a33; }
 button.danger:hover { background: #c44; }
+button.warning { background: #e8a33d; color: #000; }
+button.warning:hover { background: #ffb84d; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .val { font-family: monospace; color: #88c; margin-left: 8px; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -1977,9 +1981,14 @@ td { padding: 6px 8px; border-bottom: 1px solid #2a2a2a; }
 <label>OTA URL прошивки</label>
 <input type="text" id="otaUrl" placeholder="http://192.168.1.100/firmware.bin">
 </div>
+<div class="row">
+<label>Или выберите файл прошивки</label>
+<input type="file" id="otaFile" accept=".bin">
+</div>
 <button onclick="doReboot()" class="danger">Перезагрузить устройство</button>
 <button onclick="doFactoryReset()" class="danger secondary">Сброс к заводским настройкам</button>
-<button onclick="doOta()">Начать OTA обновление</button>
+<button onclick="doOta()" class="warning">OTA по URL</button>
+<button onclick="doOtaFile()" class="warning">OTA файл</button>
 </div>
 </section>
 </main>
@@ -2163,6 +2172,21 @@ const url = document.getElementById('otaUrl').value.trim();
 if (!url) { toast('Укажите URL прошивки', true); return; }
 await api('/api/system/ota', { method: 'POST', body: { url: url } });
 toast('OTA обновление запущено');
+}
+
+async function doOtaFile() {
+const input = document.getElementById('otaFile');
+if (!input.files || input.files.length === 0) { toast('Выберите файл прошивки', true); return; }
+const file = input.files[0];
+const ab = await file.arrayBuffer();
+try {
+await fetch(wsBase + '/api/update', {
+method: 'POST',
+headers: { 'X-CSRF-Token': csrfToken },
+body: ab
+});
+toast('OTA файл загружен, устройство перезагрузится');
+} catch (e) { toast('Ошибка загрузки: ' + e.message, true); }
 }
 
 // SSE
