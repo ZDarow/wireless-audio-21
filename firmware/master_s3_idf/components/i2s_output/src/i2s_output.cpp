@@ -110,7 +110,6 @@ size_t bytesWritten = 0;
                                 &bytesWritten, pdMS_TO_TICKS(timeoutMs));
         if (ret == ESP_OK) break;
         if (ret == ESP_ERR_TIMEOUT) {
-            ESP_LOGW(TAG, "i2s_channel_write timeout (retry %d/2), possible underrun", retry + 1);
         } else {
             ESP_LOGE(TAG, "i2s_channel_write failed: %s", esp_err_to_name(ret));
             return ret;
