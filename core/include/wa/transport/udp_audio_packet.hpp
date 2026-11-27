@@ -75,17 +75,6 @@ inline size_t buildUdpPacketMagic(uint8_t* dst, size_t dstSize,
     return sizeof(UdpAudioHeader) + payloadLength + hmacSize;
 }
 
-inline size_t buildUdpPacket(uint8_t* dst, size_t dstSize,
-                             uint32_t sequence, uint32_t timestampSamples,
-                             uint16_t sampleRate, uint8_t channels,
-                             uint8_t bitsPerSample,
-                             const void* payload, uint16_t payloadLength,
-                             uint8_t flags = 0) {
-    return buildUdpPacketMagic(dst, dstSize, kUdpMagic, nullptr, 0,
-                               sequence, timestampSamples, sampleRate, channels,
-                               bitsPerSample, payload, payloadLength, flags);
-}
-
 inline size_t buildUdpPacketAuthenticated(uint8_t* dst, size_t dstSize,
                                           const uint8_t* key, size_t keyLen,
                                           uint32_t sequence, uint32_t timestampSamples,
@@ -130,13 +119,35 @@ inline UdpAuthResult parseUdpPacket(const uint8_t* data, size_t size,
         return UdpAuthResult::Authenticated;
     }
 
+    // Не-аутентифицированный пакет (0xA210) — допустим только в режиме разработки.
+#if defined(WA_DEV_ALLOW_DEFAULTS)
     return UdpAuthResult::Unauthenticated;
+#else
+    return UdpAuthResult::Invalid;
+#endif
 }
 
+#if defined(WA_DEV_ALLOW_DEFAULTS)
+// Не-аутентифицированный пакет (магия 0xA210) — только для разработки.
+// В производстве используется только buildUdpPacketAuthenticated().
+inline size_t buildUdpPacket(uint8_t* dst, size_t dstSize,
+                             uint32_t sequence, uint32_t timestampSamples,
+                             uint16_t sampleRate, uint8_t channels,
+                             uint8_t bitsPerSample,
+                             const void* payload, uint16_t payloadLength,
+                             uint8_t flags = 0) {
+    return buildUdpPacketMagic(dst, dstSize, kUdpMagic, nullptr, 0,
+                               sequence, timestampSamples, sampleRate, channels,
+                               bitsPerSample, payload, payloadLength, flags);
+}
+
+// Загрузка без ключа — только для разработки. Возвращает Unauthenticated
+// для 0xA210, Invalid для 0xA211 (ключ обязателен).
 inline bool parseUdpPacket(const uint8_t* data, size_t size, UdpAudioHeader& hdr,
                            const uint8_t*& payload, size_t& payloadSize) {
     return parseUdpPacket(data, size, nullptr, 0, hdr, payload, payloadSize)
            == UdpAuthResult::Unauthenticated;
 }
+#endif // WA_DEV_ALLOW_DEFAULTS
 
 } // namespace audio21

@@ -103,9 +103,18 @@ static_assert(sizeof(AUDIO_ESPNOW_LMK) - 1 == 16, "AUDIO_ESPNOW_LMK: ровно 
 #endif
 #endif // WA_DEV_ALLOW_DEFAULTS
 
+#if !defined(WA_DEV_ALLOW_DEFAULTS)
+#ifndef AUDIO_UDP_AUTH_KEY
+#error "AUDIO_UDP_AUTH_KEY must be defined (set via -DWA_UDP_AUTH_KEY or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_UDP_AUTH_KEY) - 1 > 0, "AUDIO_UDP_AUTH_KEY must not be empty");
+#endif // !WA_DEV_ALLOW_DEFAULTS
+
+#if defined(WA_DEV_ALLOW_DEFAULTS)
 #ifndef AUDIO_UDP_AUTH_KEY
 #define AUDIO_UDP_AUTH_KEY ""
 #endif
+#endif // WA_DEV_ALLOW_DEFAULTS
 
 #ifndef AUDIO_NET_CHECK_ENABLED
 #define AUDIO_NET_CHECK_ENABLED 1
