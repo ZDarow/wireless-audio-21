@@ -2,3 +2,6 @@ build-core/
 test/*_bin
 test/*_bin.exe
 test/*_bin.d
+test/integration/*_bin
+test/integration/*_bin.exe
+test/integration/*_bin.d
