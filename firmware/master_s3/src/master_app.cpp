@@ -31,6 +31,7 @@
 #include "platform/arduino/arduino_udp.hpp"
 #include "platform/arduino/arduino_i2s.hpp"
 #include "platform/arduino/arduino_web.hpp"
+#include "platform/arduino/arduino_console.hpp"
 
 // Существующие модули прошивки (Web UI, OLED, энкодер, консоль)
 #include "node_config.h"
@@ -67,6 +68,7 @@ static IEspNow* g_espnow = nullptr;
 static IUdp*    g_udp    = nullptr;
 static II2s*    g_i2s    = nullptr;
 static IWeb*    g_web    = nullptr;
+static IConsole* g_console = nullptr;
 
 // DSP-объекты core/
 static PcmPipeline g_pipeline;
@@ -301,6 +303,84 @@ static WaErr adminSetupCallback(const char* username, const char* password) {
     return WaErr::Ok;
 }
 
+// --- Console command handlers ---
+
+static ConsoleResult cmdHelp(const std::vector<std::string>& args) {
+    (void)args;
+    return ConsoleResult{true,
+        "Commands:\n"
+        "  status           — показать статус\n"
+        "  volume <0-100>   — установить громкость\n"
+        "  mute <on|off>    — вкл/выкл mute\n"
+        "  crossover <Hz>   — установить кроссовер\n"
+        "  delay <ms>       — задержка сабвуфера\n"
+        "  tone <bass> <treble> — эквалайзер\n"
+        "  help             — эта справка"};
+}
+
+static ConsoleResult cmdStatus(const std::vector<std::string>& args) {
+    (void)args;
+    char buf[128];
+    int n = snprintf(buf, sizeof(buf),
+        "vol=%d%% mute=%s xover=%dHz left=%s right=%s",
+        g_cfg.masterVolume,
+        g_cfg.mute ? "on" : "off",
+        g_cfg.crossoverHz,
+        g_leftOnline ? "online" : "offline",
+        g_rightOnline ? "online" : "offline");
+    return ConsoleResult{true, std::string(buf, (size_t)n)};
+}
+
+static ConsoleResult cmdVolume(const std::vector<std::string>& args) {
+    if (args.empty()) return ConsoleResult{false, "usage: volume <0-100>"};
+    int v = 0;
+    try { v = std::stoi(args[0]); } catch (...) { return ConsoleResult{false, "invalid volume"}; }
+    if (v < 0 || v > 100) return ConsoleResult{false, "volume must be 0-100"};
+    g_cfg.masterVolume = v;
+    g_pipeline.setVolume(v);
+    char buf[64];
+    int n = snprintf(buf, sizeof(buf), "volume=%d%%", v);
+    return ConsoleResult{true, std::string(buf, (size_t)n)};
+}
+
+static ConsoleResult cmdMute(const std::vector<std::string>& args) {
+    if (args.empty()) return ConsoleResult{false, "usage: mute <on|off>"};
+    bool m = (args[0] == "on" || args[0] == "1");
+    g_cfg.mute = m;
+    g_pipeline.setMute(m);
+    return ConsoleResult{true, m ? "mute=on" : "mute=off"};
+}
+
+static ConsoleResult cmdCrossover(const std::vector<std::string>& args) {
+    if (args.empty()) return ConsoleResult{false, "usage: crossover <Hz>"};
+    int hz = 0;
+    try { hz = std::stoi(args[0]); } catch (...) { return ConsoleResult{false, "invalid crossover"}; }
+    g_cfg.crossoverHz = hz;
+    g_pipeline.setCrossoverHz(hz);
+    char buf[64];
+    int n = snprintf(buf, sizeof(buf), "crossover=%d Hz", hz);
+    return ConsoleResult{true, std::string(buf, (size_t)n)};
+}
+
+static ConsoleResult cmdDelay(const std::vector<std::string>& args) {
+    if (args.empty()) return ConsoleResult{false, "usage: delay <ms>"};
+    int ms = 0;
+    try { ms = std::stoi(args[0]); } catch (...) { return ConsoleResult{false, "invalid delay"}; }
+    if (g_delaySub) g_delaySub->setDelayMs(static_cast<uint32_t>(ms));
+    char buf[64];
+    int n = snprintf(buf, sizeof(buf), "delay=%d ms", ms);
+    return ConsoleResult{true, std::string(buf, (size_t)n)};
+}
+
+static ConsoleResult cmdTone(const std::vector<std::string>& args) {
+    if (args.size() < 2) return ConsoleResult{false, "usage: tone <bass> <treble>"};
+    float bass = 0.0f, treble = 0.0f;
+    try { bass = std::stof(args[0]); } catch (...) { return ConsoleResult{false, "invalid bass"}; }
+    try { treble = std::stof(args[1]); } catch (...) { return ConsoleResult{false, "invalid treble"}; }
+    g_pipeline.setTone(bass, treble);
+    return ConsoleResult{true, "tone set"};
+}
+
 // --- Сборка полной структуры колбэков ---
 
 static WebServerCallbacks buildWebCallbacks() {
@@ -515,6 +595,17 @@ void master_app_init(void) {
     g_web->begin(80);
     g_web->setCallbacks(buildWebCallbacks());
 
+    // Serial-консоль
+    g_console = create_console();
+    g_console->begin(115200);
+    g_console->on("help", cmdHelp);
+    g_console->on("status", cmdStatus);
+    g_console->on("volume", cmdVolume);
+    g_console->on("mute", cmdMute);
+    g_console->on("crossover", cmdCrossover);
+    g_console->on("delay", cmdDelay);
+    g_console->on("tone", cmdTone);
+
     Logger::info(TAG, "master_app_init complete");
 }
 
@@ -549,4 +640,5 @@ void master_app_loop(void) {
     }
 
     delay(10);
+    g_console->poll();
 }

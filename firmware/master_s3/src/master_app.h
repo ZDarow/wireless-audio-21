@@ -9,6 +9,7 @@
 #include "wa/platform/i_udp.hpp"
 #include "wa/platform/i_i2s.hpp"
 #include "wa/platform/i_web.hpp"
+#include "wa/platform/i_console.hpp"
 
 // Инициализация мастера: загрузка конфига, DSP, Wi-Fi, ESP-NOW, I2S, UDP, Web.
 void master_app_init(void);
