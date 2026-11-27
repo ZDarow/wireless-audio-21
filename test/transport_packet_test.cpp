@@ -3,9 +3,9 @@
 #include <string.h>
 
 #include "arduino_stub.h"
-#include "audio_packet.h"
-#include "broadcast_ip.h"
-#include "udp_audio_packet.h"
+#include "wa/transport/audio_packet.hpp"
+#include "wa/transport/broadcast_ip.hpp"
+#include "wa/transport/udp_audio_packet.hpp"
 
 using namespace audio21;
 

@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <math.h>
 
-#include "drift_correction.h"
+#include "wa/dsp/drift_correction.hpp"
 
 using namespace audio21;
 

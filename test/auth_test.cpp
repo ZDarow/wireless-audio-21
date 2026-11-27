@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "auth.h"
+#include "wa/transport/auth.hpp"
 
 using namespace audio21;
 

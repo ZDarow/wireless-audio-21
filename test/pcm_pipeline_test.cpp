@@ -7,11 +7,11 @@
 
 #include "arduino_stub.h"
 
-#include "crossover.h"
-#include "volume_control.h"
-#include "pcm_pipeline.h"
-#include "delay_line.h"
-#include "jitter_buffer.h"
+#include "wa/dsp/crossover.hpp"
+#include "wa/dsp/volume_control.hpp"
+#include "wa/dsp/pcm_pipeline.hpp"
+#include "wa/dsp/delay_line.hpp"
+#include "wa/dsp/jitter_buffer.hpp"
 
 using namespace audio21;
 

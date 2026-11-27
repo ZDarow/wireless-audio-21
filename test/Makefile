@@ -8,8 +8,7 @@ CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -O2 -DWA_DEV_ALLOW_DEFAULTS=1
 # T21: заглушки Arduino вынесены в stubs/ — системное имя Arduino.h больше не
 # перекрывается файлом в test/ (риск подхвата не той версии заголовка).
-INC       = -Istubs -I../firmware/common/audio -I../firmware/common/transport \
-            -I../firmware/common/util -I../firmware/common/config -I../firmware/common/web
+INC       = -Istubs -I../core/include -I../firmware/common/util -I../firmware/common/audio
 
 TESTS = audio_filter_test transport_packet_test util_test udp_audio_receiver_test auth_test drift_correction_test pcm_pipeline_test
 BINS  = $(addsuffix _bin,$(TESTS))
