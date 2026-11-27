@@ -68,6 +68,10 @@ wireless-audio-21/
 └── docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT
 ```
 
+## Настройка секретов
+
+Все пароли и ключи шифрования вынесены в `config/` — см. `config/README.md` для трёх способов задания секретов (build-флаги, `secrets_local.h`, NVS). Сборка без секретов упадёт на этапе компиляции, если не определён `WA_DEV_ALLOW_DEFAULTS`.
+
 ## Быстрый старт
 
 ### 1. Конфигурация

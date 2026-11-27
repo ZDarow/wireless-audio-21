@@ -1,0 +1,93 @@
+// arduino_espnow.cpp — реализация IEspNow поверх Arduino ESP-NOW.
+#include "wa/platform/i_espnow.hpp"
+
+#include <Arduino.h>
+#include <esp_now.h>
+#include <WiFi.h>
+#include <string.h>
+
+namespace audio21::platform::arduino {
+
+class ArduinoEspNow : public audio21::platform::IEspNow {
+public:
+    ~ArduinoEspNow() override { end(); }
+
+    bool begin() override {
+        WiFi.mode(WIFI_STA);
+        WiFi.disconnect();
+        return esp_now_init() == ESP_OK;
+    }
+
+    void end() override { esp_now_deinit(); }
+
+    bool send_mac(const MacAddr& dst, const uint8_t* data, size_t len) override {
+        uint8_t addr[6];
+        for (int i = 0; i < 6; i++) addr[i] = dst[i];
+        esp_now_peer_info_t peerInfo{};
+        memcpy(peerInfo.peer_addr, addr, 6);
+        peerInfo.channel = 0;
+        peerInfo.encrypt = false;
+        if (esp_now_add_peer(&peerInfo) != ESP_OK) {
+            esp_now_del_peer(addr);
+        }
+        return esp_now_send(addr, data, len) == ESP_OK;
+    }
+
+    bool send_broadcast(const uint8_t* data, size_t len) override {
+        uint8_t addr[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+        return esp_now_send(addr, data, len) == ESP_OK;
+    }
+
+    void on_recv(EspNowRxCallback cb) override {
+        m_rx_cb = std::move(cb);
+        esp_now_register_recv_cb([](const uint8_t* mac, const uint8_t* data,
+                                     int len) {
+            MacAddr addr;
+            for (int i = 0; i < 6; i++) addr[i] = mac[i];
+            if (m_rx_cb) m_rx_cb(data, len, addr);
+        });
+    }
+
+    bool set_pmk(const uint8_t* pmk, size_t len) override {
+        if (len != 16) return false;
+        return esp_now_set_pmk((uint8_t*)pmk) == ESP_OK;
+    }
+
+    bool set_lmk(const MacAddr& peer, const uint8_t* lmk, size_t len) override {
+        if (len != 16) return false;
+        uint8_t addr[6];
+        for (int i = 0; i < 6; i++) addr[i] = peer[i];
+        esp_now_peer_info_t peerInfo{};
+        memcpy(peerInfo.peer_addr, addr, 6);
+        peerInfo.encrypt = true;
+        memcpy(peerInfo.lmk, lmk, 16);
+        return esp_now_add_peer(&peerInfo) == ESP_OK;
+    }
+
+    bool add_peer(const MacAddr& peer, bool encrypt = true) override {
+        uint8_t addr[6];
+        for (int i = 0; i < 6; i++) addr[i] = peer[i];
+        esp_now_peer_info_t peerInfo{};
+        memcpy(peerInfo.peer_addr, addr, 6);
+        peerInfo.channel = 0;
+        peerInfo.encrypt = encrypt;
+        return esp_now_add_peer(&peerInfo) == ESP_OK;
+    }
+
+    bool remove_peer(const MacAddr& peer) override {
+        uint8_t addr[6];
+        for (int i = 0; i < 6; i++) addr[i] = peer[i];
+        return esp_now_del_peer(addr) == ESP_OK;
+    }
+
+    void poll() override {}
+
+private:
+    EspNowRxCallback m_rx_cb;
+};
+
+audio21::platform::IEspNow* create_espnow() {
+    return new ArduinoEspNow();
+}
+
+} // namespace audio21::platform::arduino

@@ -1,71 +1,73 @@
----
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch:
-
-# Минимальные права (GIT_AUDIT CI-2): checkout-токен только для чтения.
-permissions:
-  contents: read
-
-# Отменяет предыдущий запуск на той же ветке (GIT_AUDIT CI-6).
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [main]
 
 jobs:
-  build-and-test:
-    runs-on: ubuntu-24.04
-    # Страховка от зависших сборок (GIT_AUDIT CI-3).
-    timeout-minutes: 30
+  build-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        job:
+          - host-tests
+          - arduino-build-master
+          - arduino-build-satellite
+          - idf-build-master
+          - idf-build-satellite
     steps:
-      # Actions закреплены по SHA коммитов (GIT_AUDIT CI-4, supply chain):
-      #   checkout@v4         → 11d5960a326750d5838078e36cf38b85af677262
-      #   setup-python@v5     → a26af69be951a213d495a4c3e4e4022e16d87065
-      #   actions/cache@v4    → 0057852bfaa89a56745cba8c7296529d2fc39830
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@v4
 
-      - name: Set up ESP-IDF v5.3.1
-        uses: espressif/esp-idf-ci-action@v2
-        with:
-          idf-version: release/v5.3
-          path: ${{ runner.workspace }}/esp-idf
-
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: '3.12'
-
-      - name: Generate config
+      - name: Install system dependencies
         run: |
-          cp config.example.env config.env
-          python3 scripts/generate_config.py config.env
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pip cmake g++ make
 
-      - name: Host tests (gcc, без железа)
+      # ---------------------------------------------------------------
+      # host-tests — текущий test/ через make (gcc, без Arduino/IDF)
+      # ---------------------------------------------------------------
+      - name: Run host tests
+        if: matrix.job == 'host-tests'
         run: make -C test test
 
-      - name: Build master IDF
-        run: |
-          cd firmware/master_s3_idf
-          idf.py build
+      # ---------------------------------------------------------------
+      # Arduino-сборка (PlatformIO, pioarduino 55.03.311 / IDF 5.5.5)
+      # ---------------------------------------------------------------
+      - name: Install PlatformIO
+        if: matrix.job == 'arduino-build-master' || matrix.job == 'arduino-build-satellite'
+        run: pip3 install platformio
 
-      - name: Build satellite left IDF
-        run: |
-          cd firmware/satellite_s3_idf_left
-          idf.py build
+      - name: Build Arduino master (master_s3_wifi)
+        if: matrix.job == 'arduino-build-master'
+        run: pio run -e master_s3_wifi
 
-      - name: Build satellite right IDF
+      - name: Build Arduino satellites (satellite_s3_left / _right)
+        if: matrix.job == 'arduino-build-satellite'
         run: |
-          cd firmware/satellite_s3_idf_right
-          idf.py build
+          pio run -e satellite_s3_left
+          pio run -e satellite_s3_right
 
-      - name: Lint (clang-format check)
+      # ---------------------------------------------------------------
+      # ESP-IDF сборка (ESP-IDF v5.3.1 через espressif/esp-idf-action)
+      # ---------------------------------------------------------------
+      - name: Set up ESP-IDF
+        if: matrix.job == 'idf-build-master' || matrix.job == 'idf-build-satellite'
+        uses: espressif/esp-idf-action@v1
+        with:
+          esp-idf-version: 5.3.1
+
+      - name: Build IDF master
+        if: matrix.job == 'idf-build-master'
         run: |
-          if command -v clang-format >/dev/null 2>&1; then
-            clang-format --dry-run --Werror \
-              firmware/**/*.cpp firmware/**/*.h test/*.cpp 2>&1 || true
-          else
-            echo "clang-format не установлен — пропускаем форматирование"
-          fi
+          . $IDF_PATH/export.sh
+          idf.py -C firmware/master_s3_idf build
+
+      - name: Build IDF satellites
+        if: matrix.job == 'idf-build-satellite'
+        run: |
+          . $IDF_PATH/export.sh
+          idf.py -C firmware/satellite_s3_idf_left build
+          idf.py -C firmware/satellite_s3_idf_right build
