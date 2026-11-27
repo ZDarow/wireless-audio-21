@@ -41,20 +41,44 @@ static inline size_t strlcpy(char* dst, const char* src, size_t size) {
 #define AUDIO_WIFI_MODE_APSTA 0
 #endif
 
+// Секреты Wi-Fi. Задаются через config.env → generated_config.h, или через
+// -DWA_* build-флаги, или через secrets_local.h. Дефолтные значения удалены
+// по Этапу 2 миграции — секреты не должны храниться в коде.
+// Если WA_DEV_ALLOW_DEFAULTS не определён, компиляция упадёт с #error, если
+// какой-то секрет не задан. См. config/README.md.
+#if !defined(WA_DEV_ALLOW_DEFAULTS)
 #ifndef AUDIO_WIFI_SSID
-#define AUDIO_WIFI_SSID "MyNetwork"
+#error "AUDIO_WIFI_SSID must be defined (set via -DWA_WIFI_SSID or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_WIFI_SSID) > 1, "AUDIO_WIFI_SSID must not be empty");
+#ifndef AUDIO_WIFI_PASSWORD
+#error "AUDIO_WIFI_PASSWORD must be defined (set via -DWA_WIFI_PASSWORD or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_WIFI_PASSWORD) > 1, "AUDIO_WIFI_PASSWORD must not be empty");
+#ifndef AUDIO_WIFI_AP_SSID
+#error "AUDIO_WIFI_AP_SSID must be defined (set via -DWA_WIFI_AP_SSID or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_WIFI_AP_SSID) > 1, "AUDIO_WIFI_AP_SSID must not be empty");
+#ifndef AUDIO_WIFI_AP_PASSWORD
+#error "AUDIO_WIFI_AP_PASSWORD must be defined (set via -DWA_WIFI_AP_PASSWORD or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_WIFI_AP_PASSWORD) > 1, "AUDIO_WIFI_AP_PASSWORD must not be empty");
+#endif // !WA_DEV_ALLOW_DEFAULTS
+
+#if defined(WA_DEV_ALLOW_DEFAULTS)
+#ifndef AUDIO_WIFI_SSID
+#define AUDIO_WIFI_SSID ""
 #endif
 #ifndef AUDIO_WIFI_PASSWORD
-#define AUDIO_WIFI_PASSWORD "MyPassword"
+#define AUDIO_WIFI_PASSWORD ""
 #endif
-// AP мастера (ТЗ §6.3: Audio21-Master / audio21master).
-// В режиме APSTA/AP используется этот SSID; AUDIO_WIFI_SSID — домашняя сеть.
 #ifndef AUDIO_WIFI_AP_SSID
-#define AUDIO_WIFI_AP_SSID "Audio21-Master"
+#define AUDIO_WIFI_AP_SSID ""
 #endif
 #ifndef AUDIO_WIFI_AP_PASSWORD
-#define AUDIO_WIFI_AP_PASSWORD "audio21master"
+#define AUDIO_WIFI_AP_PASSWORD ""
 #endif
+#endif // WA_DEV_ALLOW_DEFAULTS
 #ifndef AUDIO_HOSTNAME
 #define AUDIO_HOSTNAME "audio-master"
 #endif
@@ -66,13 +90,27 @@ static inline size_t strlcpy(char* dst, const char* src, size_t size) {
 #endif
 // Ключи шифрования ESP-NOW (REPO_AUDIT V1): PMK (мастер-ключ) и LMK
 // (локальный ключ пиров) — строго 16 байт. Должны совпадать у мастера и
-// всех сателлитов; смените дефолты в config.env перед установкой на железо.
+// всех сателлитов. Задаются через config.env, -DWA_* флаги или secrets_local.h.
+// Дефолтные значения удалены по Этапу 2 миграции.
+#if !defined(WA_DEV_ALLOW_DEFAULTS)
 #ifndef AUDIO_ESPNOW_PMK
-#define AUDIO_ESPNOW_PMK "audio21-espnow-1"
+#error "AUDIO_ESPNOW_PMK must be defined (set via -DWA_ESPNOW_PMK or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_ESPNOW_PMK) - 1 == 16, "AUDIO_ESPNOW_PMK: ровно 16 байт");
+#ifndef AUDIO_ESPNOW_LMK
+#error "AUDIO_ESPNOW_LMK must be defined (set via -DWA_ESPNOW_LMK or define WA_DEV_ALLOW_DEFAULTS)"
+#endif
+static_assert(sizeof(AUDIO_ESPNOW_LMK) - 1 == 16, "AUDIO_ESPNOW_LMK: ровно 16 байт");
+#endif // !WA_DEV_ALLOW_DEFAULTS
+
+#if defined(WA_DEV_ALLOW_DEFAULTS)
+#ifndef AUDIO_ESPNOW_PMK
+#define AUDIO_ESPNOW_PMK ""
 #endif
 #ifndef AUDIO_ESPNOW_LMK
-#define AUDIO_ESPNOW_LMK "audio21-espnow-2"
+#define AUDIO_ESPNOW_LMK ""
 #endif
+#endif // WA_DEV_ALLOW_DEFAULTS
 
 // Ключ аутентификации UDP-аудио (C5.7 / REPO_AUDIT V4). HMAC-SHA256 ключ для
 // проверки подлинности источника UDP-пакетов (порт 5004). Пустая строка =
@@ -227,8 +265,8 @@ struct NodeConfig {
     int delaySubMs = AUDIO_DELAY_SUB_MS;
 
     // --- Сеть ---
-    char wifiSsid[33] = "Keenetic";            // STA: домашняя сеть
-    char wifiPassword[65] = "QaWs321#@!";
+    char wifiSsid[33] = AUDIO_WIFI_SSID;       // STA: домашняя сеть
+    char wifiPassword[65] = AUDIO_WIFI_PASSWORD;
     char wifiApSsid[33] = AUDIO_WIFI_AP_SSID;       // AP мастера
     char wifiApPassword[65] = AUDIO_WIFI_AP_PASSWORD;
     char hostname[33] = AUDIO_HOSTNAME;

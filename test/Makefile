@@ -5,7 +5,7 @@
 #   make clean   — удалить бинарники
 
 CXX      ?= g++
-CXXFLAGS ?= -std=c++17 -Wall -Wextra -O2
+CXXFLAGS ?= -std=c++17 -Wall -Wextra -O2 -DWA_DEV_ALLOW_DEFAULTS=1
 # T21: заглушки Arduino вынесены в stubs/ — системное имя Arduino.h больше не
 # перекрывается файлом в test/ (риск подхвата не той версии заголовка).
 INC       = -Istubs -I../firmware/common/audio -I../firmware/common/transport \
