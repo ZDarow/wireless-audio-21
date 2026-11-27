@@ -1,4 +1,4 @@
-// master_app.cpp — Arduino-адаптер мастера (Этап 5).
+// master_app.cpp — Arduino-адаптер мастера (Этап 5/6).
 // core/ DSP + platform/arduino/ HAL. Адаптировано из firmware/master_s3/src/main.cpp.
 #include "master_app.h"
 
@@ -7,7 +7,6 @@
 #include <WiFiUdp.h>
 #include <esp_task_wdt.h>
 #include <memory>
-#include <atomic>
 
 // core/ DSP
 #include "wa/dsp/pcm_pipeline.hpp"
@@ -100,7 +99,12 @@ static uint32_t g_toneFreq = 440;
 static uint32_t g_tonePhase = 0;
 static constexpr float kToneAmp = 0.2f;
 
-// Web UI callbacks (заглушки — будет расширено на Этапе 6)
+// ============================================================================
+// WebServerCallbacks — реализация через core/ DSP + platform/arduino/ HAL
+// ============================================================================
+
+// --- Audio callbacks ---
+
 static int getStatusCallback(char* buf, size_t bufSize) {
     return snprintf(buf, bufSize,
         "{\"volume\":%d,\"crossover\":%d,\"mute\":%s,\"left\":\"%s\",\"right\":\"%s\"}",
@@ -110,88 +114,255 @@ static int getStatusCallback(char* buf, size_t bufSize) {
         g_rightOnline ? "online" : "offline");
 }
 
-static esp_err_t setVolumeCallback(int volume) {
+static WaErr setVolumeCallback(int volume) {
     g_cfg.masterVolume = volume;
     g_pipeline.setVolume(volume);
-    return ESP_OK;
+    return WaErr::Ok;
 }
 
 static int getVolumeCallback(void) { return g_cfg.masterVolume; }
 
-static esp_err_t setMuteCallback(bool mute) {
+static WaErr setMuteCallback(bool mute) {
     g_cfg.mute = mute;
     g_pipeline.setMute(mute);
-    return ESP_OK;
+    return WaErr::Ok;
 }
 
 static bool getMuteCallback(void) { return g_cfg.mute; }
 
-static const WebServerCallbacks g_webCallbacks = {
-    .getStatus = getStatusCallback,
-    .setVolume = setVolumeCallback,
-    .getVolume = getVolumeCallback,
-    .setMute = setMuteCallback,
-    .getMute = getMuteCallback,
-    .setTone = [](float, float) -> esp_err_t { return ESP_OK; },
-    .getTone = [](float*, float*) {},
-    .setChannelVolumes = [](int, int, int) -> esp_err_t { return ESP_OK; },
-    .getChannelVolumes = [](int*, int*, int*) {},
-    .setCrossoverHz = [](int hz) -> esp_err_t {
-        g_cfg.crossoverHz = hz;
-        g_pipeline.setCrossoverHz(hz);
-        return ESP_OK;
-    },
-    .getCrossoverHz = []() -> int { return g_cfg.crossoverHz; },
-    .setDelay = [](const char*, int) -> esp_err_t { return ESP_OK; },
-    .getDelay = [](const char*) -> int { return 0; },
-    .wifiScan = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"ok\":true}");
-    },
-    .wifiSetMode = [](int) -> esp_err_t { return ESP_OK; },
-    .wifiSetApPassword = [](const char*) -> esp_err_t { return ESP_OK; },
-    .setHostname = [](const char* hostname) -> esp_err_t {
-        strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
-        g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
-        return ESP_OK;
-    },
-    .netInternetStatus = [](char*, size_t) -> int { return 0; },
-    .netInternetCheck = []() -> esp_err_t { return ESP_OK; },
-    .configExport = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"version\":%u}", g_cfg.version);
-    },
-    .configImport = [](const char*) -> esp_err_t { return ESP_OK; },
-    .logsGet = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"logs\":[]}");
-    },
-    .diagnosticsGet = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"ok\":true}");
-    },
-    .agentHealth = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"ok\":true}");
-    },
-    .agentDiagnostics = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"ok\":true}");
-    },
-    .agentPing = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"pong\":true}");
-    },
-    .reboot = []() -> esp_err_t { esp_restart(); return ESP_OK; },
-    .factoryReset = []() -> esp_err_t { return ESP_OK; },
-    .otaUpdate = [](const char*) -> esp_err_t { return ESP_OK; },
-    .otaUpdateFile = [](const uint8_t*, size_t, const char*) -> esp_err_t {
-        return ESP_OK;
-    },
-    .getWifiConfig = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
-                        (int)g_cfg.wifiMode, g_cfg.wifiSsid);
-    },
-    .setWifiConfig = [](const char*) -> esp_err_t { return ESP_OK; },
-    .getCsrfToken = []() -> const char* { return ""; },
-    .validateCsrfToken = [](const char*) -> bool { return true; },
-    .login = [](const char*, const char*, char*, size_t) -> int { return -1; },
-    .logout = [](const char*) -> esp_err_t { return ESP_OK; },
-    .adminSetup = [](const char*, const char*) -> esp_err_t { return ESP_OK; },
-};
+static WaErr setToneCallback(float bass, float treble) {
+    g_pipeline.setTone(bass, treble);
+    return WaErr::Ok;
+}
+
+static void getToneCallback(float* bass, float* treble) {
+    *bass = 0.0f; *treble = 0.0f;
+}
+
+static WaErr setChannelVolumesCallback(int left, int right, int sub) {
+    g_pipeline.setChannelVolumes(left, right, sub);
+    return WaErr::Ok;
+}
+
+static void getChannelVolumesCallback(int* left, int* right, int* sub) {
+    *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
+}
+
+static WaErr setCrossoverHzCallback(int hz) {
+    g_cfg.crossoverHz = hz;
+    g_pipeline.setCrossoverHz(hz);
+    return WaErr::Ok;
+}
+
+static int getCrossoverHzCallback(void) { return g_cfg.crossoverHz; }
+
+static WaErr setDelayCallback(const char* channel, int delayMs) {
+    if (strcmp(channel, "left") == 0 && g_delayLeft)
+        g_delayLeft->setDelayMs(static_cast<uint32_t>(delayMs));
+    else if (strcmp(channel, "right") == 0 && g_delayRight)
+        g_delayRight->setDelayMs(static_cast<uint32_t>(delayMs));
+    else if (strcmp(channel, "sub") == 0 && g_delaySub)
+        g_delaySub->setDelayMs(static_cast<uint32_t>(delayMs));
+    return WaErr::Ok;
+}
+
+static int getDelayCallback(const char* channel) {
+    if (strcmp(channel, "left") == 0 && g_delayLeft)
+        return g_delayLeft->delayMs();
+    if (strcmp(channel, "right") == 0 && g_delayRight)
+        return g_delayRight->delayMs();
+    if (strcmp(channel, "sub") == 0 && g_delaySub)
+        return g_delaySub->delayMs();
+    return 0;
+}
+
+// --- Wifi callbacks ---
+
+static int wifiScanCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"ok\":true}");
+}
+
+static WaErr wifiSetModeCallback(int mode) {
+    (void)mode;
+    return WaErr::Ok;
+}
+
+static WaErr wifiSetApPasswordCallback(const char* pwd) {
+    (void)pwd;
+    return WaErr::Ok;
+}
+
+static WaErr setHostnameCallback(const char* hostname) {
+    strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
+    g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
+    return WaErr::Ok;
+}
+
+static int getWifiConfigCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
+                    (int)g_cfg.wifiMode, g_cfg.wifiSsid);
+}
+
+static WaErr setWifiConfigCallback(const char* json) {
+    (void)json;
+    return WaErr::Ok;
+}
+
+// --- Network callbacks ---
+
+static int netInternetStatusCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"connected\":false,\"hasIp\":false,\"interface\":\"none\"}");
+}
+
+static WaErr netInternetCheckCallback(void) {
+    return WaErr::Ok;
+}
+
+// --- Config callbacks ---
+
+static int configExportCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"version\":%u}", g_cfg.version);
+}
+
+static WaErr configImportCallback(const char* json) {
+    (void)json;
+    return WaErr::Ok;
+}
+
+static int logsGetCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"logs\":[]}");
+}
+
+static int diagnosticsGetCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"ok\":true,\"heap\":%u}",
+                    (unsigned)ESP.getFreeHeap());
+}
+
+// --- Agent callbacks ---
+
+static int agentHealthCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"ok\":true,\"heap\":%u}",
+                    (unsigned)ESP.getFreeHeap());
+}
+
+static int agentDiagnosticsCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"ok\":true,\"heap\":%u,\"tx_packets\":%u}",
+                    (unsigned)ESP.getFreeHeap(), (unsigned)g_txPackets);
+}
+
+static int agentPingCallback(char* buf, size_t bufSize) {
+    return snprintf(buf, bufSize, "{\"pong\":true}");
+}
+
+// --- System callbacks ---
+
+static WaErr rebootCallback(void) {
+    esp_restart();
+    return WaErr::Ok;
+}
+
+static WaErr factoryResetCallback(void) {
+    return WaErr::Ok;
+}
+
+static WaErr otaUpdateCallback(const char* url) {
+    (void)url;
+    return WaErr::Ok;
+}
+
+static WaErr otaUpdateFileCallback(const uint8_t* data, size_t size,
+                                    const char* signatureHex) {
+    (void)data; (void)size; (void)signatureHex;
+    return WaErr::Ok;
+}
+
+// --- Auth callbacks ---
+
+static const char* getCsrfTokenCallback(void) { return ""; }
+
+static bool validateCsrfTokenCallback(const char* token) {
+    (void)token;
+    return true;
+}
+
+static int loginCallback(const char* username, const char* password,
+                         char* tokenOut, size_t tokenOutSize) {
+    (void)username; (void)password; (void)tokenOut; (void)tokenOutSize;
+    return -1;
+}
+
+static WaErr logoutCallback(const char* token) {
+    (void)token;
+    return WaErr::Ok;
+}
+
+static WaErr adminSetupCallback(const char* username, const char* password) {
+    (void)username; (void)password;
+    return WaErr::Ok;
+}
+
+// --- Сборка полной структуры колбэков ---
+
+static WebServerCallbacks buildWebCallbacks() {
+    WebServerCallbacks cb{};
+
+    // Audio
+    cb.audio.getStatus = getStatusCallback;
+    cb.audio.setVolume = setVolumeCallback;
+    cb.audio.getVolume = getVolumeCallback;
+    cb.audio.setMute = setMuteCallback;
+    cb.audio.getMute = getMuteCallback;
+    cb.audio.setTone = setToneCallback;
+    cb.audio.getTone = getToneCallback;
+    cb.audio.setChannelVolumes = setChannelVolumesCallback;
+    cb.audio.getChannelVolumes = getChannelVolumesCallback;
+    cb.audio.setCrossoverHz = setCrossoverHzCallback;
+    cb.audio.getCrossoverHz = getCrossoverHzCallback;
+    cb.audio.setDelay = setDelayCallback;
+    cb.audio.getDelay = getDelayCallback;
+
+    // Wifi
+    cb.wifi.wifiScan = wifiScanCallback;
+    cb.wifi.wifiSetMode = wifiSetModeCallback;
+    cb.wifi.wifiSetApPassword = wifiSetApPasswordCallback;
+    cb.wifi.setHostname = setHostnameCallback;
+    cb.wifi.getWifiConfig = getWifiConfigCallback;
+    cb.wifi.setWifiConfig = setWifiConfigCallback;
+
+    // Network
+    cb.network.netInternetStatus = netInternetStatusCallback;
+    cb.network.netInternetCheck = netInternetCheckCallback;
+
+    // Config
+    cb.config.configExport = configExportCallback;
+    cb.config.configImport = configImportCallback;
+    cb.config.logsGet = logsGetCallback;
+    cb.config.diagnosticsGet = diagnosticsGetCallback;
+
+    // Agent
+    cb.agent.agentHealth = agentHealthCallback;
+    cb.agent.agentDiagnostics = agentDiagnosticsCallback;
+    cb.agent.agentPing = agentPingCallback;
+
+    // System
+    cb.system.reboot = rebootCallback;
+    cb.system.factoryReset = factoryResetCallback;
+    cb.system.otaUpdate = otaUpdateCallback;
+    cb.system.otaUpdateFile = otaUpdateFileCallback;
+
+    // Auth
+    cb.auth.getCsrfToken = getCsrfTokenCallback;
+    cb.auth.validateCsrfToken = validateCsrfTokenCallback;
+    cb.auth.login = loginCallback;
+    cb.auth.logout = logoutCallback;
+    cb.auth.adminSetup = adminSetupCallback;
+
+    return cb;
+}
+
+// ============================================================================
+// Вспомогательные функции
+// ============================================================================
 
 // Генерация тестового тона
 static void toneTick() {
@@ -261,9 +432,6 @@ static void flushTxBatch() {
     memcpy(buf, &hdr, sizeof(hdr));
     memcpy(buf + sizeof(hdr), g_txLeft, hdr.payloadLength);
 
-    MacAddr leftMac;
-    MacAddr::parse(g_cfg.leftSatMac.bytes, leftMac); // упрощённо
-    (void)leftMac;
     g_espnow->send_broadcast(buf, n);
 
     hdr.channel = kChannelRight;
@@ -294,6 +462,10 @@ static void discoveryTick(uint32_t nowMs) {
     }
 }
 
+// ============================================================================
+// Точки входа
+// ============================================================================
+
 void master_app_init(void) {
     // Platform-объекты
     g_time   = create_time();
@@ -303,7 +475,7 @@ void master_app_init(void) {
     g_i2s    = create_i2s();
     g_web    = create_web();
 
-    // Загрузка конфига из NVS (заглушка — будет расширено на Этапе 6)
+    // Загрузка конфига из NVS (заглушка — будет расширено на Этапе 7)
     g_cfg = NodeConfig();
     g_cfg.clamp();
 
@@ -339,12 +511,9 @@ void master_app_init(void) {
     g_i2s->init(pins, icfg);
     g_i2sOn = g_i2s->is_initialized();
 
-    // Web сервер
+    // Web сервер — регистрация колбэков
     g_web->begin(80);
-    for (int i = 0; ; i++) {
-        // Регистрация callbacks будет через platform/web на Этапе 6
-        break;
-    }
+    g_web->setCallbacks(buildWebCallbacks());
 
     Logger::info(TAG, "master_app_init complete");
 }
