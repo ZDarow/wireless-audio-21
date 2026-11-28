@@ -3,6 +3,8 @@
 
 #include "driver/i2s_std.h"
 
+#include "freertos/FreeRTOS.h"
+
 namespace audio21::platform::idf {
 
 class IdfI2s : public audio21::platform::II2s {
@@ -18,8 +20,10 @@ public:
         i2s_std_config_t std_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(
             I2S_DATA_BIT_WIDTH_16BIT,
             cfg.channels == 2 ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO);
+        std_cfg.slot_cfg.data_bit_width = (i2s_data_bit_width_t)I2S_DATA_BIT_WIDTH_16BIT;
+        std_cfg.slot_cfg.slot_mode = cfg.channels == 2 ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO;
         std_cfg.clk_cfg.sample_rate_hz = cfg.sample_rate;
-        std_cfg.gpio_cfg.bck = (gpio_num_t)pins.bck;
+        std_cfg.gpio_cfg.bclk = (gpio_num_t)pins.bck;
         std_cfg.gpio_cfg.ws = (gpio_num_t)pins.ws;
         std_cfg.gpio_cfg.dout = (gpio_num_t)pins.data;
         std_cfg.gpio_cfg.mclk = I2S_GPIO_UNUSED;
