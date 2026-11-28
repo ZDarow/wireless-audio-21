@@ -1,10 +1,8 @@
-// main.cpp — мастер-узел Wireless Audio 2.1 на ESP32-S3 (сабвуфер), Etapa 5.
-//
-// Адаптер над core/ (DSP/transport/config) + platform/arduino/ (HAL).
-// main.cpp содержит только Arduino setup/loop wiring;
-// вся бизнес-логика — в master_app.cpp.
+// main.cpp — мастер-узел Wireless Audio 2.1 на ESP32-S3 (сабвуфер).
+// Тонкий адаптер: вызывает apps/master/master_app.h (бизнес-логика).
+// Вся бизнес-логика — в apps/master/master_app.cpp.
 #include <Arduino.h>
-#include "master_app.h"
+#include "apps/master/master_app.h"
 
 void setup() {
     Serial.begin(115200);

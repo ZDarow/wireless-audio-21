@@ -51,13 +51,13 @@ jobs:
           pio run -e satellite_s3_right
 
       # ---------------------------------------------------------------
-      # ESP-IDF сборка (ESP-IDF v5.3.1 через espressif/esp-idf-action)
+      # ESP-IDF сборка (ESP-IDF v6.1 через espressif/esp-idf-action)
       # ---------------------------------------------------------------
       - name: Set up ESP-IDF
         if: matrix.job == 'idf-build-master' || matrix.job == 'idf-build-satellite'
         uses: espressif/esp-idf-action@v1
         with:
-          esp-idf-version: 5.3.1
+          esp-idf-version: 6.1
 
       - name: Build IDF master
         if: matrix.job == 'idf-build-master'

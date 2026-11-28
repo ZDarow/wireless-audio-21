@@ -1,4 +1,4 @@
-// nvs_config.h — хранение конфигурации в NVS (C API для ESP-IDF v5.3).
+// nvs_config.h — хранение конфигурации в NVS (C API для ESP-IDF v6.1).
 // Использует единую структуру NodeConfig из firmware/common/config/node_config.h.
 #pragma once
 

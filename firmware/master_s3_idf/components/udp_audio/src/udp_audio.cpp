@@ -1,4 +1,5 @@
 // udp_audio.cpp — реализация UDP аудио приёма.
+#define MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
 #include "udp_audio.h"
 #include "esp_log.h"
 #include "mbedtls/md.h"
@@ -68,17 +69,17 @@ bool UdpAudio::verifyHmac(const uint8_t* data, size_t len, const uint8_t* hmac)
         return true; // аутентификация не включена
     }
 
+    // mbedtls 4.x HMAC API
     unsigned char computed[32];
-    size_t hmacLen = 0;
+    size_t hmacLen = 32;
 
     mbedtls_md_context_t ctx;
     mbedtls_md_init(&ctx);
-    mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
+    mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1); // hmac=1
     mbedtls_md_hmac_starts(&ctx, (const uint8_t*)m_authKey, strlen(m_authKey));
-    mbedtls_md_hmac_update(&ctx, data, len);
+    mbedtls_md_update(&ctx, data, len);
     mbedtls_md_hmac_finish(&ctx, computed);
     mbedtls_md_free(&ctx);
-    hmacLen = 32;
 
     // Постоянное время сравнения
     int diff = 0;

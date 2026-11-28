@@ -385,6 +385,7 @@ esp_err_t WebServer::initHttps(uint16_t port)
     }
 
     httpd_ssl_config_t conf = HTTPD_SSL_CONFIG_DEFAULT();
+    conf.use_secure_element = false; // IDF 6.1: новое поле, не инициализируется HTTPD_SSL_CONFIG_DEFAULT()
     conf.port_secure = port;
     conf.port_insecure = 0; // только HTTPS, без HTTP на этом сервере
 

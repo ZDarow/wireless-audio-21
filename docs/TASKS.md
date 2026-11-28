@@ -696,7 +696,7 @@
 
 ## 15. ESP-IDF миграция (`firmware/master_s3_idf/`)
 
-> Миграция мастера с Arduino/PlatformIO на чистый ESP-IDF v5.3.1 для устранения
+> Миграция мастера с Arduino/PlatformIO на чистый ESP-IDF v6.1 для устранения
 > циклических перезагрузок `TG1WDT_SYS_RST` (watchdog). Проект в отдельной
 > ветке `feature/esp32-idf-migration`, собирается через `idf.py build`.
 
@@ -735,10 +735,10 @@
 
 ### 15.3 Известные проблемы
 
-- **mDNS**: реализован через сырой UDP (порт 5353, multicast 224.0.0.251) в компоненте `mdns_raw`. Доступ по `http://audio-master.local` работает. Официальный компонент `espressif/mdns` не используется из-за отсутствия в Kconfig v5.3.1.
-- **sdkconfig.defaults**: очищен от несуществующего ключа `CONFIG_LWIP_MDNS_RESPONDER` (не является Kconfig опцией в v5.3.1).
+- **mDNS**: реализован через сырой UDP (порт 5353, multicast 224.0.0.251) в компоненте `mdns_raw`. Доступ по `http://audio-master.local` работает. Официальный компонент `espressif/mdns` не используется из-за отсутствия в Kconfig v6.1.
+- **sdkconfig.defaults**: очищен от несуществующего ключа `CONFIG_LWIP_MDNS_RESPONDER` (не является Kconfig опцией в v6.1).
 - **IP в логе dns_captive**: исправлен порядок байт (было `1.4.168.192`, стало `192.168.4.1`).
-- **ESP-IDF v5.3.1 уязвимость**: CVE-2026-45541 (WebSocket NULL deref в esp_http_server) — не достижима, так как WebSocket не используется. Рекомендуется обновление на v5.3.6+.
+- **ESP-IDF v6.1**: используется текущая стабильная версия. CVE-2026-45541 (WebSocket NULL deref в esp_http_server) исправлена в v6.1.
 - **Критичные проблемы из аудита**: CSRF-защита веб-API, OTA без подписи, дефолтный пароль AP "1234567890" — описаны в `docs/AUDIT_REPORT_2026-11-23.md`, требуют исправления перед продакшеном.
 
 

@@ -21,7 +21,6 @@
 #include "esp_netif.h"
 #include "driver/uart.h"
 #include "mbedtls/md.h"
-#include "mbedtls/pkcs5.h"
 
 // platform-интерфейсы (уже переданы из main.cpp)
 
@@ -57,6 +56,10 @@
 
 // Этап 5: OTA
 #include "ota_update.h"
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wunused-variable"
 
 using namespace audio21;
 
@@ -120,7 +123,7 @@ static uint16_t g_lastRightSeq = 0;
 static bool g_hasLeftSeq = false;
 static bool g_hasRightSeq = false;
 static uint32_t g_lastDiscoveryMs = 0;
-static constexpr uint32_t kSatelliteTimeoutMs = 6000;
+static constexpr uint32_t kSatelliteTimeoutLocalMs = 6000;
 static constexpr uint32_t kDiscoveryIntervalMs = 3000;
 
 static char g_adminSalt[33] = {0};
@@ -303,7 +306,7 @@ static int agentDiagnosticsCallback(char* buf, size_t bufSize) {
         "\"leftLastSeenMs\":%" PRIu32 ",\"rightLastSeenMs\":%" PRIu32 ","
         "\"heartbeatsRx\":%" PRIu32 ",\"heartbeatsTx\":%" PRIu32 "}",
         (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS),
-        freeHeap, minHeap, freePsram, totalPsram,
+        (uint32_t)freeHeap, (uint32_t)minHeap, (uint32_t)freePsram, (uint32_t)totalPsram,
         g_leftOnline ? "online" : "offline",
         g_rightOnline ? "online" : "offline",
         g_cfg.leftSatMac.bytes[0], g_cfg.leftSatMac.bytes[1], g_cfg.leftSatMac.bytes[2],
@@ -517,6 +520,8 @@ static bool validateCsrfTokenCallback(const char* token) {
 }
 
 // UDP audio handler
+static void flushTxBatch();
+
 class UdpAudioHandler : public UdpAudioRxCallback {
 public:
     void onPcm(const int16_t* data, size_t nSamplesPerChannel) override {
@@ -680,83 +685,97 @@ static void wifi_scan_and_log(void) {
 }
 
 static const WebServerCallbacks g_webCallbacks = {
-    .getStatus = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"volume\":%d,\"crossover\":%d,\"mute\":%s}",
-                        g_volumePercent, g_crossoverHz, g_cfg.mute ? "true" : "false");
+    .audio = {
+        .getStatus = [](char* buf, size_t bufSize) -> int {
+            return snprintf(buf, bufSize, "{\"volume\":%d,\"crossover\":%d,\"mute\":%s}",
+                            g_volumePercent, g_crossoverHz, g_cfg.mute ? "true" : "false");
+        },
+        .setVolume = [](int volume) -> esp_err_t {
+            g_volumePercent = volume;
+            g_pipeline.setVolume(volume);
+            return ESP_OK;
+        },
+        .getVolume = []() -> int { return g_volumePercent; },
+        .setMute = [](bool mute) -> esp_err_t {
+            g_cfg.mute = mute;
+            g_pipeline.setMute(mute);
+            return ESP_OK;
+        },
+        .getMute = []() -> bool { return g_cfg.mute; },
+        .setTone = [](float bass, float treble) -> esp_err_t {
+            g_pipeline.setTone(bass, treble);
+            return ESP_OK;
+        },
+        .getTone = [](float* bass, float* treble) {
+            *bass = 0.0f; *treble = 0.0f;
+        },
+        .setChannelVolumes = [](int left, int right, int sub) -> esp_err_t {
+            g_pipeline.setChannelVolumes(left, right, sub);
+            return ESP_OK;
+        },
+        .getChannelVolumes = [](int* left, int* right, int* sub) {
+            *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
+        },
+        .setCrossoverHz = [](int hz) -> esp_err_t {
+            g_crossoverHz = hz;
+            g_pipeline.setCrossoverHz(hz);
+            return ESP_OK;
+        },
+        .getCrossoverHz = []() -> int { return g_crossoverHz; },
+        .setDelay = [](const char* channel, int delayMs) -> esp_err_t {
+            return ESP_OK;
+        },
+        .getDelay = [](const char* channel) -> int { return 0; },
     },
-    .setVolume = [](int volume) -> esp_err_t {
-        g_volumePercent = volume;
-        g_pipeline.setVolume(volume);
-        return ESP_OK;
+    .wifi = {
+        .wifiScan = [](char* buf, size_t bufSize) -> int {
+            wifi_scan_and_log();
+            return snprintf(buf, bufSize, "{\"ok\":true}");
+        },
+        .wifiSetMode = [](int mode) -> esp_err_t { return ESP_OK; },
+        .wifiSetApPassword = [](const char* pwd) -> esp_err_t { return ESP_OK; },
+        .setHostname = [](const char* hostname) -> esp_err_t {
+            strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
+            g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
+            return ESP_OK;
+        },
+        .getWifiConfig = [](char* buf, size_t bufSize) -> int {
+            return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
+                            (int)g_cfg.wifiMode, g_cfg.wifiSsid);
+        },
+        .setWifiConfig = [](const char* json) -> esp_err_t { return ESP_OK; },
     },
-    .getVolume = []() -> int { return g_volumePercent; },
-    .setMute = [](bool mute) -> esp_err_t {
-        g_cfg.mute = mute;
-        g_pipeline.setMute(mute);
-        return ESP_OK;
+    .network = {
+        .netInternetStatus = netInternetStatusCallback,
+        .netInternetCheck = netInternetCheckCallback,
     },
-    .getMute = []() -> bool { return g_cfg.mute; },
-    .setTone = [](float bass, float treble) -> esp_err_t {
-        g_pipeline.setTone(bass, treble);
-        return ESP_OK;
+    .config = {
+        .configExport = configExportCallback,
+        .configImport = configImportCallback,
+        .logsGet = logsGetCallback,
+        .diagnosticsGet = diagnosticsGetCallback,
     },
-    .getTone = [](float* bass, float* treble) {
-        *bass = 0.0f; *treble = 0.0f;
+    .agent = {
+        .agentHealth = agentHealthCallback,
+        .agentDiagnostics = agentDiagnosticsCallback,
+        .agentPing = agentPingCallback,
     },
-    .setChannelVolumes = [](int left, int right, int sub) -> esp_err_t {
-        g_pipeline.setChannelVolumes(left, right, sub);
-        return ESP_OK;
+    .system = {
+        .reboot = rebootCallback,
+        .factoryReset = factoryResetCallback,
+        .otaUpdate = otaUpdateCallback,
+        .otaUpdateFile = otaUpdateFileCallback,
     },
-    .getChannelVolumes = [](int* left, int* right, int* sub) {
-        *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
+    .auth = {
+        .getCsrfToken = getCsrfTokenCallback,
+        .validateCsrfToken = validateCsrfTokenCallback,
+        .login = loginCallback,
+        .logout = logoutCallback,
+        .adminSetup = adminSetupCallback,
     },
-    .setCrossoverHz = [](int hz) -> esp_err_t {
-        g_crossoverHz = hz;
-        g_pipeline.setCrossoverHz(hz);
-        return ESP_OK;
-    },
-    .getCrossoverHz = []() -> int { return g_crossoverHz; },
-    .setDelay = [](const char* channel, int delayMs) -> esp_err_t {
-        return ESP_OK;
-    },
-    .getDelay = [](const char* channel) -> int { return 0; },
-    .wifiScan = [](char* buf, size_t bufSize) -> int {
-        wifi_scan_and_log();
-        return snprintf(buf, bufSize, "{\"ok\":true}");
-    },
-    .wifiSetMode = [](int mode) -> esp_err_t { return ESP_OK; },
-    .wifiSetApPassword = [](const char* pwd) -> esp_err_t { return ESP_OK; },
-    .setHostname = [](const char* hostname) -> esp_err_t {
-        strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
-        g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
-        return ESP_OK;
-    },
-    .netInternetStatus = netInternetStatusCallback,
-    .netInternetCheck = netInternetCheckCallback,
-    .configExport = configExportCallback,
-    .configImport = configImportCallback,
-    .logsGet = logsGetCallback,
-    .diagnosticsGet = diagnosticsGetCallback,
-    .agentHealth = agentHealthCallback,
-    .agentDiagnostics = agentDiagnosticsCallback,
-    .agentPing = agentPingCallback,
-    .reboot = rebootCallback,
-    .factoryReset = factoryResetCallback,
-    .otaUpdate = otaUpdateCallback,
-    .otaUpdateFile = otaUpdateFileCallback,
-    .getWifiConfig = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
-                        (int)g_cfg.wifiMode, g_cfg.wifiSsid);
-    },
-    .setWifiConfig = [](const char* json) -> esp_err_t { return ESP_OK; },
-    .getCsrfToken = getCsrfTokenCallback,
-    .validateCsrfToken = validateCsrfTokenCallback,
-    .login = loginCallback,
-    .logout = logoutCallback,
-    .adminSetup = adminSetupCallback,
 };
 
-static void nvsSaveTick(uint32_t nowMs) {
+void nvsSaveTick(uint32_t nowMs) {
     if (!g_nvsDirty) return;
     if (!g_nvsCritical && nowMs - g_nvsLastChangeMs < kNvsSaveDebounceMs)
         return;
@@ -766,10 +785,14 @@ static void nvsSaveTick(uint32_t nowMs) {
     }
 }
 
-static void consoleTick(void) {}
+void consoleTick(void) {}
 
-void master_init(ITime* time, INvs* nvs, IEspNow* espnow,
-                 IUdp* udp, II2s* i2s, IWeb* web) {
+void master_init(audio21::platform::ITime* time,
+                 audio21::platform::INvs* nvs,
+                 audio21::platform::IEspNow* espnow,
+                 audio21::platform::IUdp* udp,
+                 audio21::platform::II2s* i2s,
+                 audio21::platform::IWeb* web) {
     (void)time; (void)nvs; (void)udp; (void)i2s; (void)web;
 
     esp_err_t ret = g_nvsConfig->init();
@@ -826,8 +849,8 @@ void master_init(ITime* time, INvs* nvs, IEspNow* espnow,
         ESP_LOGI(TAG, "ESP-NOW transport initialized");
     }
 
-    I2sOutputPins i2sPins = {(int)g_cfg.i2sBck, (int)g_cfg.i2sWs, (int)g_cfg.i2sDataOut};
-    g_i2sOut = std::make_unique<I2sOutput>();
+    audio21::I2sOutputPins i2sPins = {(int)g_cfg.i2sBck, (int)g_cfg.i2sWs, (int)g_cfg.i2sDataOut};
+    g_i2sOut = std::make_unique<audio21::I2sOutput>();
     ret = g_i2sOut->init(i2sPins, kSampleRate, true);
     if (ret == ESP_OK) {
         g_i2sOn = true;
@@ -875,7 +898,7 @@ void master_loop(void) {
         ESP_LOGI(TAG, "loop: heap=%" PRIu32 " bytes, counter=%" PRIu32 ", tx_packets=%" PRIu32,
                  esp_get_free_heap_size(), loopCounter, g_txPackets);
         uint32_t nowMs2 = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-        if (g_leftOnline && nowMs2 - g_lastLeftSeenMs > kSatelliteTimeoutMs) {
+        if (g_leftOnline && nowMs2 - g_lastLeftSeenMs > kSatelliteTimeoutLocalMs) {
             g_leftOnline = false;
             ESP_LOGW(TAG, "satellite left offline");
             char sse[128];
@@ -883,7 +906,7 @@ void master_loop(void) {
                      g_rightOnline ? "online" : "offline");
             g_webServer->sseBroadcast("satellite", sse);
         }
-        if (g_rightOnline && nowMs2 - g_lastRightSeenMs > kSatelliteTimeoutMs) {
+        if (g_rightOnline && nowMs2 - g_lastRightSeenMs > kSatelliteTimeoutLocalMs) {
             g_rightOnline = false;
             ESP_LOGW(TAG, "satellite right offline");
             char sse[128];
@@ -933,3 +956,5 @@ void master_deinit(void) {
     g_delayLeft.reset();
     g_delayRight.reset();
 }
+
+#pragma GCC diagnostic pop

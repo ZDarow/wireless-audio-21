@@ -1,4 +1,4 @@
-// main.cpp — сателлит Wireless Audio 2.1 на ESP-IDF v5.3.1 (левый/правый).
+// main.cpp — сателлит Wireless Audio 2.1 на ESP-IDF v6.1 (левый/правый).
 //
 // Поток: ESP-NOW RX → разбор пакета → jitter buffer → задержка → громкость → I2S.
 // Сторона задаётся макросом AUDIO_SATELLITE_SIDE (0 = left, 1 = right).

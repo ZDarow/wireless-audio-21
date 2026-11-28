@@ -1,4 +1,5 @@
-// master_app.h — Arduino-адаптер мастера (Этап 5).
+// master_app.h — бизнес-логика мастера (сабвуфер).
+// Принадлежит apps/master/ (ADR 0002). Тонкий слой над core/ + platform/.
 // Инициализация и loop мастера: core/ DSP + platform/arduino/ HAL.
 #pragma once
 

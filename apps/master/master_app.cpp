@@ -1,5 +1,6 @@
-// master_app.cpp — Arduino-адаптер мастера (Этап 5/6).
-// core/ DSP + platform/arduino/ HAL. Адаптировано из firmware/master_s3/src/main.cpp.
+// master_app.cpp — бизнес-логика мастера (сабвуфер).
+// Принадлежит apps/master/ (ADR 0002). core/ DSP + platform/arduino/ HAL.
+// Адаптировано из firmware/master_s3/src/master_app.cpp.
 #include "master_app.h"
 
 #include <Arduino.h>

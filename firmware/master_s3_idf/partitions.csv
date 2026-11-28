@@ -1,4 +1,4 @@
-# Имя,   Тип, Подтип, Смещение,   Размер, Флаги
+# Name, Type, Subtype, Offset, Size, Flags
 nvs,      data, nvs,     ,           0x4000,
 nvs_key,  data, nvs_keys, ,           0x1000,
 otadata,  data, ota,     ,           0x2000,

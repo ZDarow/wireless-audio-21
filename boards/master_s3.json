@@ -1,0 +1,47 @@
+{
+  "name": "master_s3",
+  "mcu": "ESP32-S3",
+  "flash_mb": 8,
+  "psram_mb": 0,
+  "board": "esp32-s3-devkitc-1",
+  "partition": "default_8MB.csv",
+  "memory_type": "qio_opi",
+  "gpio": {
+    "i2s_bck": 5,
+    "i2s_ws": 4,
+    "i2s_data_out": 6,
+    "oled_scl": 17,
+    "oled_sda": 16,
+    "encoder_a": 19,
+    "encoder_b": 18,
+    "encoder_btn": 21
+  },
+  "buffers": {
+    "jitter_target_ms": 30,
+    "delay_max_ms": 200,
+    "audio_batch_samples": 117,
+    "psram_jitter_ms": 60
+  },
+  "wifi": {
+    "espnow_channel": 6,
+    "udp_port": 5004,
+    "ap_ssid": "Audio21-Master",
+    "ap_password": "audio21master",
+    "ap_ip": "192.168.4.1"
+  },
+  "audio": {
+    "sample_rate": 48000,
+    "channels": 2,
+    "bits_per_sample": 16,
+    "crossover_hz": 90,
+    "volume_master": 72,
+    "volume_left": 50,
+    "volume_right": 50,
+    "volume_sub": 50
+  },
+  "roles": {
+    "node_role": "MASTER",
+    "source_mode": "UDP",
+    "transport_mode": "ESP_NOW"
+  }
+}

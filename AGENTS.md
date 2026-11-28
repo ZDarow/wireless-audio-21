@@ -16,9 +16,9 @@
       -I../firmware/common/transport -I../firmware/common/util \
       -I../firmware/common/config audio_filter_test.cpp -o audio_filter_test_bin.exe -lm
   ```
-- **Сборка прошивки** (ESP-IDF v5.3.1, три проекта — мастер + два сателлита):
+- **Сборка прошивки** (ESP-IDF v6.1, три проекта — мастер + два сателлита):
   ```
-  source /home/mi/esp/esp-idf-v5.3.1/export.sh && idf.py build
+  source /home/mi/esp/esp-idf-v6.1/export.sh && idf.py build
   # в каждую из: firmware/master_s3_idf, firmware/satellite_s3_idf_left,
   # firmware/satellite_s3_idf_right
   idf.py -p /dev/ttyACM0 flash   # после erase_flash при смене прошивки
@@ -106,12 +106,12 @@
 
 ## ESP-IDF миграция (`firmware/master_s3_idf/`)
 
-Параллельно ведётся миграция мастера и сателлитов с Arduino/PlatformIO на чистый ESP-IDF v5.3.1
+Параллельно ведётся миграция мастера и сателлитов с Arduino/PlatformIO на чистый ESP-IDF v6.1
 для устранения циклических перезагрузок `TG1WDT_SYS_RST` (watchdog).
 
 - **Проекты**: `firmware/master_s3_idf/` (мастер), `firmware/satellite_s3_idf_left/`, `firmware/satellite_s3_idf_right/` (CMake + `idf.py`)
-- **Платформа**: ESP-IDF v5.3.1, уже установлена на `/home/mi/esp/esp-idf-v5.3.1/`
-- **Сборка**: `source /home/mi/esp/esp-idf-v5.3.1/export.sh && idf.py build` в каждом проекте
+- **Платформа**: ESP-IDF v6.1, уже установлена на `/home/mi/esp/esp-idf-v6.1/`
+- **Сборка**: `source /home/mi/esp/esp-idf-v6.1/export.sh && idf.py build` в каждом проекте
 - **Прошивка**: `idf.py -p /dev/ttyACM0 flash` (после `erase_flash` при смене прошивки)
 - **Ветка Git**: `feature/esp32-idf-migration` (запущена в origin)
 - **Статус**: устройство стабильно 24+ сек без WDT перезагрузок (vs циклические ребуты на Arduino core)

@@ -1,0 +1,48 @@
+{
+  "name": "satellite_s3_left",
+  "mcu": "ESP32-S3",
+  "flash_mb": 8,
+  "psram_mb": 0,
+  "board": "esp32-s3-devkitc-1",
+  "partition": "default_8MB.csv",
+  "memory_type": "qio_opi",
+  "gpio": {
+    "i2s_bck": 5,
+    "i2s_ws": 4,
+    "i2s_data_out": 6,
+    "oled_scl": null,
+    "oled_sda": null,
+    "encoder_a": null,
+    "encoder_b": null,
+    "encoder_btn": null
+  },
+  "buffers": {
+    "jitter_target_ms": 20,
+    "delay_max_ms": 200,
+    "audio_batch_samples": 117,
+    "psram_jitter_ms": 0
+  },
+  "wifi": {
+    "espnow_channel": 6,
+    "udp_port": 5004,
+    "ap_ssid": null,
+    "ap_password": null,
+    "ap_ip": null
+  },
+  "audio": {
+    "sample_rate": 48000,
+    "channels": 2,
+    "bits_per_sample": 16,
+    "crossover_hz": 90,
+    "volume_master": 0,
+    "volume_left": 50,
+    "volume_right": 0,
+    "volume_sub": 0
+  },
+  "roles": {
+    "node_role": "SATELLITE",
+    "source_mode": "ESP_NOW",
+    "transport_mode": "ESP_NOW",
+    "satellite_side": "LEFT"
+  }
+}

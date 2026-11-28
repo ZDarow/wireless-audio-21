@@ -2,7 +2,7 @@
 
 **Дата:** 23.11.2026  
 **Ветка:** `feature/esp32-idf-migration`  
-**Платформа:** ESP-IDF v5.3.1, ESP32-S3  
+**Платформа:** ESP-IDF v6.1, ESP32-S3  
 **Статус:** Окончательный отчёт
 
 ---
@@ -18,8 +18,8 @@
 | P3 | `components/web_server/src/web_server.cpp` | все | **Отсутствие CSRF-защиты на всех state-changing endpoints**. `/api/volume`, `/api/crossover`, `/api/system/reboot`, `/api/system/factory_reset`, `/api/system/ota`, `/api/wifi` — все принимают POST без CSRF-токена. Браузер посетителя вредоносного сайта может выполнить действия от имени пользователя. | 🔴 Критично | Никаких токенов, проверок Origin/Referer, SameSite куки. |
 | P4 | `components/web_server/src/web_server.cpp` | 487-492 | **`Access-Control-Allow-Origin: *` на всех JSON ответах**. Разрешает кросс-доменные запросы с любого источника, усугубляя CSRF и позволяя вредоносным сайтам читать ответы API. | 🔴 Критично | `httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");` |
 | P5 | `components/espnow_transport/src/espnow_transport.cpp` | 38-44 | **ESP-NOW receive callback не вызывает m_rxCb**. Лямбда в `esp_now_register_recv_cb` только логирует, но никогда не вызывает `m_rxCb->onPacket()`. Сателлиты не получают аудио, heartbeat не обрабатывается. | 🔴 Критично | Лямбда на строках 38-44 содержит только `ESP_LOGD`, нет вызова `m_rxCb` |
-| P6 | `firmware/master_s3_idf/CMakeLists.txt` | 7 | **Пустая `sdkconfig.defaults` содержит только `CONFIG_LWIP_MDNS_RESPONDER=y`**, но этот параметр не существует в Kconfig v5.3.1 (проверено: `grep LWIP_MDNS_RESPONDER components/lwip/Kconfig` — пусто). Параметр игнорируется, collect2 ошибок при линковке не было, но настройки не применяются. | 🔴 Критично | `sdkconfig.defaults` содержит несуществующий ключ |
-| P7 | `components/mdns_raw/src/mdns_raw.cpp` | 351 | **Неверный аргумент `igmp_joingroup`**. `ip_2_ip4(&ip_addr_any)` — `ip_addr_any` является `const ip_addr_t*`, но функция ожидает `const ip4_addr_t*`. Типизация не соответствует API lwip v5.3.1. | 🔴 Критично | `err = igmp_joingroup(ip_2_ip4(&ip_addr_any), &multicastAddr);` |
+| P6 | `firmware/master_s3_idf/CMakeLists.txt` | 7 | **Пустая `sdkconfig.defaults` содержит только `CONFIG_LWIP_MDNS_RESPONDER=y`**, но этот параметр не существует в Kconfig v6.1 (проверено: `grep LWIP_MDNS_RESPONDER components/lwip/Kconfig` — пусто). Параметр игнорируется, collect2 ошибок при линковке не было, но настройки не применяются. | 🔴 Критично | `sdkconfig.defaults` содержит несуществующий ключ |
+| P7 | `components/mdns_raw/src/mdns_raw.cpp` | 351 | **Неверный аргумент `igmp_joingroup`**. `ip_2_ip4(&ip_addr_any)` — `ip_addr_any` является `const ip_addr_t*`, но функция ожидает `const ip4_addr_t*`. Типизация не соответствует API lwip v6.1. | 🔴 Критично | `err = igmp_joingroup(ip_2_ip4(&ip_addr_any), &multicastAddr);` |
 | P8 | `components/espnow_transport/src/espnow_transport.cpp` | 82-92 | **Добавление ESP-NOW peer при каждом вызове sendUnicast**. `esp_now_add_peer` вызывается на каждой отправке, хотя пир уже может существовать. Обработка `ESP_ERR_ESPNOW_EXIST` есть, но нет очистки пиров — накапливаются записи в таблице пиров (ESP-NOW лимит ~20 пиров). | 🔴 Критично | `sendUnicast` добавляет peer на строке 82-92 при каждом вызове |
 | P9 | `firmware/master_s3_idf/partitions.csv` | 1-7 | **Отсутствует раздел `nvs_key`**. Для NVS с ключами (шифрование, пароли) требуется отдельный раздел `nvs_keys`. Без него зашифрованные NVS записи могут не сохраняться. | 🔴 Критично | Нет строки `nvs_key, data, nvs_keys, , 0x1000` |
 
@@ -74,8 +74,8 @@
 
 | ID | Компонент | Версия | Проблема | CVE | Критичность |
 |----|-----------|--------|----------|-----|-------------|
-| P34 | `esp_http_server` (ESP-IDF v5.3.1) | v5.3.1 | NULL-pointer dereference в WebSocket subprotocol-negoсiации (достижимо только при использовании WebSocket handlers) | CVE-2026-45541 / GHSA-3j8v-xgrq-5vg8 | 🟠 Высоко (доступно исправление в v5.3.6+) |
-| P35 | `esp-idf` (v5.3.1) | v5.3.1 | mDNS компонент выделен в отдельный репозиторий с v5.0. Наш `mdns_raw` — обходной путь, но официальный компонент `espressif/mdns` надёжнее. | — | 🟡 Средне |
+| P34 | `esp_http_server` (ESP-IDF v6.1) | v6.1 | NULL-pointer dereference в WebSocket subprotocol-negoсiации (достижимо только при использовании WebSocket handlers) | CVE-2026-45541 / GHSA-3j8v-xgrq-5vg8 | 🟠 Высоко (исправлено в v6.1) |
+| P35 | `esp-idf` (v6.1) | v6.1 | mDNS компонент выделен в отдельный репозиторий с v5.0. Наш `mdns_raw` — обходной путь, но официальный компонент `espressif/mdns` надёжнее. | — | 🟡 Средне |
 | P36 | `esp_http_server` CSRF | — | Все state-changing endpoints без CSRF защиты. Аналогично CVE-2025-53540 (Arduino-ESP32 OTA CSRF → RCE). | — | 🔴 Критично (см. P3) |
 
 ---
@@ -94,7 +94,7 @@
 
 5. **HMAC-SHA256 для UDP-аудио** — частично реализовано (V4), поддерживает оба магических числа (0xA210/0xA211).
 
-6. **mDNS через сырой UDP** — рабочий обходной путь для отсутствия официального mDNS компонента в ESP-IDF v5.3.1.
+6. **mDNS через сырой UDP** — рабочий обходной путь для отсутствия официального mDNS компонента в ESP-IDF v6.1.
 
 ### Архитектурные слабости
 

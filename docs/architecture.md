@@ -244,30 +244,51 @@ HMAC вычисляется над заголовком + payload ключом `
 ## 8. Структура репозитория
 
 ```
-firmware/
-├── common/                 # header-only, общий код
-│   ├── audio/              # DSP: crossover, volume, pipeline, delay, jitter,
-│   │                       # udp_audio_receiver, i2s_output
-│   ├── config/             # node_config.h, storage.h (NVS, миграции v1..v4)
-│   ├── transport/          # audio_packet, espnow, udp_transport,
-│   │                       # udp_audio_packet, broadcast_ip
-│   ├── web/                # auth, internet_check, logs, wifi_store
-│   ├── ui/                 # display.h, encoder.h (для F12, Этап 4)
-│   ├── util/               # logger.h, timing.h
-│   └── generated/          # generated_config.h (не коммитится)
-├── master_s3/              # целевой мастер (S3, Wi-Fi UDP)
-│   ├── src/main.cpp
-├── master/                 # legacy-стенд (A2DP, C0.2)
-│   ├── src/main.cpp
-│   └── include/web_server.h   # ОБЩИЙ Web UI + REST (используется и S3)
-└── satellite/              # сателлиты (left/right, S3 + legacy)
-    └── src/main.cpp
-
-scripts/generate_config.py  # генератор generated_config.h из config.env
-scripts/flash_master.sh     # прошивка мастера (master_s3_wifi)
-scripts/flash_satellite.sh  # прошивка сателлита (satellite_s3_left/right)
-test/                       # host-тесты (gcc, без Arduino) + stubs/
-docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT
+wireless-audio-21/
+├── platformio.ini              # env: master_a2dp, satellite_left/right (legacy core 2.0.17)
+├── apps/                       # бизнес-логика приложений (мастер, сателлиты)
+│   ├── master/                 # master_app.{h,cpp} + main.cpp (сабвуфер)
+│   ├── satellite_left/         # сателлит левый
+│   └── satellite_right/        # сателлит правый
+├── core/                       # чистое ядро (DSP, транспорт, конфиг, header-only)
+│   └── include/wa/
+│       ├── dsp/                # pcm_pipeline, volume_control, crossover,
+│       │                       # delay_line, jitter_buffer, drift_correction
+│       ├── transport/          # audio_packet, udp_audio_packet, auth,
+│       │                       # broadcast_ip, transport (ITransport)
+│       └── config/             # node_config.hpp
+├── platform/                   # HAL интерфейсы + реализации
+│   ├── include/wa/platform/    # ITime, INvs, IUdp, IEspNow, II2s, IWeb, IConsole
+│   ├── host/                   # mocks для хост-тестов
+│   ├── arduino/                # реализации для Arduino/PlatformIO
+│   └── idf/                    # реализации для ESP-IDF
+├── protocol/                   # спецификация wire-формата
+│   ├── audio21.proto.md        # форматы пакетов, магические числа, HMAC
+│   └── codec/                  # packet.hpp, codec.hpp/.cpp, udp_audio_packet.hpp
+├── boards/                     # профили плат (JSON) + генератор board_config.h
+│   ├── master_s3.json
+│   ├── satellite_s3_left.json
+│   ├── satellite_s3_right.json
+│   └── scripts/gen_board_config.py
+├── firmware/                   # прошивки (точки входа)
+│   ├── master_s3_idf/          # ESP-IDF проект мастера (idf.py)
+│   ├── satellite_s3_idf_left/  # ESP-IDF проект сателлита левого
+│   ├── satellite_s3_idf_right/ # ESP-IDF проект сателлита правого
+│   ├── master_s3/              # Arduino-адаптер мастера (переходный, Этап 7)
+│   ├── master/                 # legacy A2DP-стенд (C0.2, отладочный, вне поставки)
+│   └── satellite/              # legacy сателлиты (отладочные, вне поставки)
+│   └── common/                 # будет очищен на Этапе 7 (оставятся только
+│                               # platform-специфичные заголовки, не перенесённые в platform/)
+├── scripts/                    # generate_config.py, flash_master.sh, flash_satellite.sh
+├── test/                       # host-тесты (gcc, без Arduino) + integration/
+│   ├── unit/                   # unit-тесты (codec, dsp, transport, auth)
+│   └── integration/            # integration_test.cpp (loopback, HMAC, replay, drift)
+├── tools/                      # pcap_decode.py и др.
+├── docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT, adr/
+│   ├── adr/                    # архитектурные решения (0000–0004)
+│   └── protocol.md             # краткая ссылка на protocol/audio21.proto.md
+└── .kilo/docs/                 # проектная документация (APPROVED_PLAN, WORK_LOG, PROBLEMS,
+                                # CONFLICTS_FIXED, DECISIONS, PLAN_CHANGES)
 ```
 
 ## 9. Окружения PlatformIO
@@ -313,12 +334,12 @@ docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_
 
 ## 11. ESP-IDF миграция (`firmware/master_s3_idf/`)
 
-Параллельно ведётся миграция мастера с Arduino/PlatformIO на чистый ESP-IDF v5.3.1
+Параллельно ведётся миграция мастера с Arduino/PlatformIO на чистый ESP-IDF v6.1
 для устранения циклических перезагрузок `TG1WDT_SYS_RST` (watchdog).
 
 - **Проект**: `firmware/master_s3_idf/` (CMake + `idf.py`, отдельно от Arduino `firmware/master_s3/`)
-- **Платформа**: ESP-IDF v5.3.1, `/home/mi/esp/esp-idf-v5.3.1/`
-- **Сборка**: `source /home/mi/esp/esp-idf-v5.3.1/export.sh && idf.py build`
+- **Платформа**: ESP-IDF v6.1, `/home/mi/esp/esp-idf-v6.1/`
+- **Сборка**: `source /home/mi/esp/esp-idf-v6.1/export.sh && idf.py build`
 - **Прошивка**: `idf.py -p /dev/ttyACM0 flash`
 - **Ветка Git**: `feature/esp32-idf-migration`
 - **Статус**: устройство стабильно 24+ сек без WDT перезагрузок

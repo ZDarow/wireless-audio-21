@@ -40,7 +40,7 @@ esp_err_t EspNowTransport::init(bool encrypt)
     }
 
     esp_now_register_send_cb(onDataSent);
-    // В ESP-IDF v5.3 сигнатура recv_cb: void(*)(const esp_now_recv_info*, const uint8_t*, int)
+    // В ESP-IDF v6.1 сигнатура recv_cb: void(*)(const esp_now_recv_info*, const uint8_t*, int)
     esp_now_register_recv_cb([](const esp_now_recv_info* info, const uint8_t* data, int len) {
         EspNowTransport::handleRecv(info->src_addr, data, len);
         ESP_LOGD(TAG, "ESP-NOW recv from %02x:%02x:%02x:%02x:%02x:%02x len=%d",
@@ -293,8 +293,9 @@ void EspNowTransport::updateSatellite(const uint8_t* srcMac, int8_t rssi)
              srcMac[0], srcMac[1], srcMac[2], srcMac[3], srcMac[4], srcMac[5]);
 }
 
-void EspNowTransport::onDataSent(const uint8_t* mac, esp_now_send_status_t status)
+void EspNowTransport::onDataSent(const wifi_tx_info_t* tx_info, esp_now_send_status_t status)
 {
+    const uint8_t* mac = tx_info->des_addr;
     if (status == ESP_NOW_SEND_SUCCESS) {
         ESP_LOGD(TAG, "ESP-NOW send OK to %02x:%02x:%02x:%02x:%02x:%02x",
                  mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);

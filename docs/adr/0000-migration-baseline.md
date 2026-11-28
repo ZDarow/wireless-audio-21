@@ -219,7 +219,7 @@ TESTS = audio_filter_test transport_packet_test util_test udp_audio_receiver_tes
 
 | Компонент | Версия | Путь |
 |---|---|---|
-| ESP-IDF (IDF-проекты) | v5.3.1 | `/home/mi/esp/esp-idf-v5.3.1/` |
+| ESP-IDF (IDF-проекты) | v6.1 | `/home/mi/esp/esp-idf-v6.1/` |
 | PlatformIO (Arduino-проекты) | pioarduino 55.03.311 (Arduino core 3.3.11 / IDF 5.5.5) | `platformio.ini` |
 | Legacy PlatformIO | espressif32@6.9.0 (Arduino core 2.0.17) | `platformio.ini` (legacy env, не в CI) |
 
@@ -257,7 +257,7 @@ TESTS = audio_filter_test transport_packet_test util_test udp_audio_receiver_tes
 | Риск | Снижение |
 |---|---|
 | Arduino-сборка не проходит из-за отсутствующих исходников `firmware/master_s3/src/` | Источники добавляются на Этапе 5; на Этапе 0 env созданы как заготовка |
-| IDF-сборка требует ESP-IDF v5.3.1, не установлен на всех машинах разработчиков | Сборка оставлена CI; локальная проверка через host-тесты |
+| IDF-сборка требует ESP-IDF v6.1, не установлен на всех машинах разработчиков | Сборка оставлена CI; локальная проверка через host-тесты |
 | `generated_config.h` не коммитится (gitignored), требует `config.env` | CI генерирует через `scripts/generate_config.py` перед сборкой |
 
 ---

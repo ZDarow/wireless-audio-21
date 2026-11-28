@@ -1,5 +1,5 @@
 // i2s_output.h — I2S драйвер для вывода PCM на PCM5102A (сабвуфер, моно).
-// Использует esp_driver_i2s из ESP-IDF v5.3.
+// Использует esp_driver_i2s из ESP-IDF v6.1.
 #pragma once
 
 #include <stdint.h>

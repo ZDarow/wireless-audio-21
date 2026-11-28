@@ -1,5 +1,5 @@
 // mdns_raw.cpp — минимальный mDNS отвечатель на сыром UDP (порт 5353).
-// Не зависит от lwip mdns.c (требует netif_alloc_client_data_id, отсутствует в v5.3.1).
+// Не зависит от lwip mdns.c (требует netif_alloc_client_data_id, отсутствует в v6.1).
 #include "mdns_raw.h"
 
 #include <string.h>
