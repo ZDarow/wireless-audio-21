@@ -15,12 +15,12 @@
 #include "wa/platform/i_udp.hpp"
 #include "wa/platform/i_i2s.hpp"
 #include "wa/platform/i_web.hpp"
-#include "platform/idf/idf_time.hpp"
-#include "platform/idf/idf_nvs.hpp"
-#include "platform/idf/idf_espnow.hpp"
-#include "platform/idf/idf_udp.hpp"
-#include "platform/idf/idf_i2s.hpp"
-#include "platform/idf/idf_web.hpp"
+#include "idf/idf_time.hpp"
+#include "idf/idf_nvs.hpp"
+#include "idf/idf_espnow.hpp"
+#include "idf/idf_udp.hpp"
+#include "idf/idf_i2s.hpp"
+#include "idf/idf_web.hpp"
 
 #include "master_app.h"
 
@@ -36,7 +36,7 @@ extern "C" void app_main(void) {
     auto i2s    = audio21::platform::idf::create_i2s();
     auto web    = audio21::platform::idf::create_web();
 
-    master_init(time.get(), nvs.get(), espnow.get(), udp.get(), i2s.get(), web.get());
+    master_init(time, nvs, espnow, udp, i2s, web);
 
     TickType_t lastWakeTime = xTaskGetTickCount();
     while (1) {

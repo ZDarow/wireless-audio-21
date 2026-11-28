@@ -1,5 +1,5 @@
 // nvs_config.h — хранение конфигурации в NVS (C API для ESP-IDF v6.1).
-// Использует единую структуру NodeConfig из firmware/common/config/node_config.h.
+// Использует единую структуру NodeConfig из core/include/wa/config/node_config.hpp.
 #pragma once
 
 #include <stdint.h>
@@ -8,7 +8,7 @@
 #include "nvs.h"
 #include "esp_err.h"
 
-#include "../../../../common/config/node_config.h"
+#include "wa/config/node_config.hpp"
 
 namespace audio21 {
 

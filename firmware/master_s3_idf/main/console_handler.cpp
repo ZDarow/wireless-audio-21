@@ -112,12 +112,12 @@ static void consoleProcessLine(char* line) {
         }
     } else if (strcmp(cmd, "pair") == 0) {
         uint8_t buf[16];
-        AudioPacketHeader hdr = {};
+        EspNowPacketHeader hdr = {};
         hdr.magic = kMagicDiscovery;
         hdr.sequence = 0;
         hdr.timestampMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         memcpy(buf, &hdr, sizeof(hdr));
-        g_espnow->sendBroadcast(buf, sizeof(AudioPacketHeader));
+        g_espnow->sendBroadcast(buf, sizeof(EspNowPacketHeader));
         consolePrint("discovery sent\n");
     } else if (strcmp(cmd, "save") == 0) {
         g_nvsDirty = true; g_nvsLastChangeMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);

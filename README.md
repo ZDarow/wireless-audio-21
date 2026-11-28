@@ -46,26 +46,49 @@ Smartphone ──Wi-Fi UDP PCM──► ┌────────────�
 ```
 wireless-audio-21/
 ├── platformio.ini              # env: master_a2dp, satellite_left/right (legacy core 2.0.17)
-├── firmware/
-│   ├── common/                 # header-only, общий код
-│   │   ├── config/   node_config.h, storage.h
-│   │   ├── audio/    crossover.h, delay_line.h, volume_control.h,
-│   │   │            pcm_pipeline.h, jitter_buffer.h, udp_audio_receiver.h,
-│   │   │            i2s_output.h
-│   │   ├── transport/ audio_packet.h, espnow.h, udp_transport.h,
-│   │   │            udp_audio_packet.h, broadcast_ip.h
-│   │   ├── ui/       display.h, encoder.h
-│   │   ├── web/      auth.h, internet_check.h, logs.h, wifi_store.h
-│   │   └── util/     logger.h, timing.h
-│   ├── master_s3/    src/main.cpp (legacy S3, PlatformIO)
-│   ├── master_s3_idf/ src/main.cpp (целевой, ESP-IDF v5.3.1)
-│   ├── satellite_s3_idf_left/  src/main.cpp (сателлит левый, ESP-IDF)
-│   ├── satellite_s3_idf_right/ src/main.cpp (сателлит правый, ESP-IDF)
-│   ├── master/       src/main.cpp, common/web/web_server.h (legacy A2DP)
-│   └── satellite/    src/main.cpp (legacy)
+├── apps/                       # бизнес-логика приложений (мастер, сателлиты)
+│   ├── master/                 # master_app.{h,cpp} + main.cpp (сабвуфер)
+│   ├── satellite_left/         # сателлит левый
+│   └── satellite_right/        # сателлит правый
+├── core/                       # чистое ядро (DSP, транспорт, конфиг, header-only)
+│   └── include/wa/
+│       ├── dsp/                # pcm_pipeline, volume_control, crossover,
+│       │                       # delay_line, jitter_buffer, drift_correction
+│       ├── transport/          # audio_packet, udp_audio_packet, auth,
+│       │                       # broadcast_ip, transport (ITransport)
+│       └── config/             # node_config.hpp
+├── platform/                   # HAL интерфейсы + реализации
+│   ├── include/wa/platform/    # ITime, INvs, IUdp, IEspNow, II2s, IWeb, IConsole
+│   ├── host/                   # mocks для хост-тестов
+│   ├── arduino/                # реализации для Arduino/PlatformIO
+│   └── idf/                    # реализации для ESP-IDF
+├── protocol/                   # спецификация wire-формата
+│   ├── audio21.proto.md        # форматы пакетов, магические числа, HMAC
+│   └── codec/                  # packet.hpp, codec.hpp/.cpp, udp_audio_packet.hpp
+├── boards/                     # профили плат (JSON) + генератор board_config.h
+│   ├── master_s3.json
+│   ├── satellite_s3_left.json
+│   ├── satellite_s3_right.json
+│   └── scripts/gen_board_config.py
+├── firmware/                   # прошивки (точки входа)
+│   ├── master_s3_idf/          # ESP-IDF проект мастера (idf.py)
+│   ├── satellite_s3_idf_left/  # ESP-IDF проект сателлита левого
+│   ├── satellite_s3_idf_right/ # ESP-IDF проект сателлита правого
+│   ├── master_s3/              # Arduino-адаптер мастера (переходный, Этап 7)
+│   ├── master/                 # legacy A2DP-стенд (C0.2, отладочный, вне поставки)
+│   └── satellite/              # legacy сателлиты (отладочные, вне поставки)
+│   └── common/                 # будет очищен на Этапе 7 (оставятся только
+│                               # platform-специфичные заголовки, не перенесённые в platform/)
 ├── scripts/                    # generate_config.py, flash_master.sh, flash_satellite.sh
-├── test/                       # host-тесты (make test) + stubs/
-└── docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT
+├── test/                       # host-тесты (make test) + integration/
+│   ├── unit/                   # unit-тесты (codec, dsp, transport, auth)
+│   └── integration/            # integration_test.cpp (loopback, HMAC, replay, drift)
+├── tools/                      # pcap_decode.py и др.
+├── docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT, adr/
+│   ├── adr/                    # архитектурные решения (0000–0004)
+│   └── protocol.md             # краткая ссылка на protocol/audio21.proto.md
+└── .kilo/docs/                 # проектная документация (APPROVED_PLAN, WORK_LOG, PROBLEMS,
+                                # CONFLICTS_FIXED, DECISIONS, PLAN_CHANGES)
 ```
 
 ## Настройка секретов

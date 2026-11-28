@@ -1,7 +1,7 @@
 // espnow_transport.h — ESP-NOW транспорт для связи мастер ↔ сателлиты.
 // Header-only. Обёртка над esp_now_* API.
 //
-// Пакет: 16-байт заголовок AudioPacketHeader + payload ≤ 234 байт.
+// Пакет: 16-байт заголовок EspNowPacketHeader + payload ≤ 234 байт.
 // - Broadcast discovery (каждые 2 с, пока сателлиты offline)
 // - Unicast аудио L/R батчи (117 семплов канала)
 // - Unicast heartbeat от сателлитов (статус online)
@@ -22,7 +22,7 @@ static constexpr uint16_t kMagicAudioR    = 0xA212; // аудио правый �
 
 // Заголовок пакета мастер→сателлит (16 байт)
 #pragma pack(push, 1)
-struct AudioPacketHeader {
+struct EspNowPacketHeader {
     uint16_t magic;        // kMagicDiscovery / kMagicAudioL / kMagicAudioR
     uint16_t sequence;     // порядковый номер (для detection потерь)
     uint32_t timestampMs;  // метка времени источника (ms)
@@ -33,7 +33,7 @@ struct AudioPacketHeader {
 };
 #pragma pack(pop)
 
-static_assert(sizeof(AudioPacketHeader) == 16, "header must be 16 bytes");
+static_assert(sizeof(EspNowPacketHeader) == 16, "header must be 16 bytes");
 
 // Максимальный размер payload ESP-NOW (250 - 16 заголовка = 234, но оставим запас)
 static constexpr size_t kEspNowMaxPayload = 234;

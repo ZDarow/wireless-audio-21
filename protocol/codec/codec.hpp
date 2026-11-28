@@ -1,8 +1,8 @@
 // codec.hpp — функции кодирования/декодирования пакетов audio21.
 // Header-only declarations; реализация в codec.cpp.
 // Чистый C++17, без зависимостей от Arduino/ESP-IDF.
-// Бинарно совместимо с firmware/common/transport/audio_packet.h и
-// firmware/common/transport/udp_audio_packet.h.
+// Бинарно совместимо с core/include/wa/transport/audio_packet.hpp и
+// core/include/wa/transport/udp_audio_packet.hpp.
 //
 // См. protocol/audio21.proto.md для спецификации wire-формата.
 
