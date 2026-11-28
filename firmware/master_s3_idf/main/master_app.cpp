@@ -742,11 +742,6 @@ static const audio21::WebServerCallbacks g_webCallbacks = {
         g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
         return ESP_OK;
     },
-    .getWifiConfig = [](char* buf, size_t bufSize) -> int {
-        return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
-                        (int)g_cfg.wifiMode, g_cfg.wifiSsid);
-    },
-    .setWifiConfig = [](const char* json) -> esp_err_t { return ESP_OK; },
     .netInternetStatus = netInternetStatusCallback,
     .netInternetCheck = netInternetCheckCallback,
     .configExport = configExportCallback,
@@ -760,6 +755,20 @@ static const audio21::WebServerCallbacks g_webCallbacks = {
     .factoryReset = factoryResetCallback,
     .otaUpdate = otaUpdateCallback,
     .otaUpdateFile = otaUpdateFileCallback,
+    .getWifiConfig = [](char* buf, size_t bufSize) -> int {
+        return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
+                        (int)g_cfg.wifiMode, g_cfg.wifiSsid);
+    },
+    .setWifiConfig = [](const char* mode,
+                        const char* apSsid,
+                        const char* apPassword,
+                        const char* staSsid,
+                        const char* staPassword,
+                        const char* staDhcp,
+                        const char* staIp,
+                        const char* staGateway,
+                        const char* staNetmask,
+                        const char* staDns) -> esp_err_t { return ESP_OK; },
     .getCsrfToken = getCsrfTokenCallback,
     .validateCsrfToken = validateCsrfTokenCallback,
     .login = loginCallback,
