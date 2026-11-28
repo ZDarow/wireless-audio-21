@@ -91,24 +91,15 @@ esp_err_t NvsConfig::load(NodeConfig& cfg)
 
     len = sizeof(cfg.wifiApSsid);
     ret = nvs_get_str(m_handle, kKeyWifiApSsid, cfg.wifiApSsid, &len);
-    if (ret != ESP_OK) {
-        strncpy(cfg.wifiApSsid, "Audio21-Master", sizeof(cfg.wifiApSsid) - 1);
-        cfg.wifiApSsid[sizeof(cfg.wifiApSsid) - 1] = '\0';
-    }
+    if (ret != ESP_OK) cfg.wifiApSsid[0] = '\0';
 
     len = sizeof(cfg.wifiApPassword);
     ret = nvs_get_str(m_handle, kKeyWifiApPassword, cfg.wifiApPassword, &len);
-    if (ret != ESP_OK) {
-        strncpy(cfg.wifiApPassword, "Audio21-2026", sizeof(cfg.wifiApPassword) - 1);
-        cfg.wifiApPassword[sizeof(cfg.wifiApPassword) - 1] = '\0';
-    }
+    if (ret != ESP_OK) cfg.wifiApPassword[0] = '\0';
 
     len = sizeof(cfg.hostname);
     ret = nvs_get_str(m_handle, kKeyHostname, cfg.hostname, &len);
-    if (ret != ESP_OK) {
-        strncpy(cfg.hostname, "audio-master", sizeof(cfg.hostname) - 1);
-        cfg.hostname[sizeof(cfg.hostname) - 1] = '\0';
-    }
+    if (ret != ESP_OK) cfg.hostname[0] = '\0';
 
     uint8_t ntpEnabled = 1;
     ret = nvs_get_u8(m_handle, kKeyNtpEnabled, &ntpEnabled);
@@ -116,14 +107,11 @@ esp_err_t NvsConfig::load(NodeConfig& cfg)
 
     len = sizeof(cfg.ntpServer);
     ret = nvs_get_str(m_handle, kKeyNtpServer, cfg.ntpServer, &len);
-    if (ret != ESP_OK) {
-        strncpy(cfg.ntpServer, "pool.ntp.org", sizeof(cfg.ntpServer) - 1);
-        cfg.ntpServer[sizeof(cfg.ntpServer) - 1] = '\0';
-    }
+    if (ret != ESP_OK) cfg.ntpServer[0] = '\0';
 
     len = sizeof(cfg.timezone);
     ret = nvs_get_str(m_handle, kKeyTimezone, cfg.timezone, &len);
-    if (ret != ESP_OK) strcpy(cfg.timezone, "UTC-3");
+    if (ret != ESP_OK) cfg.timezone[0] = '\0';
 
     len = sizeof(cfg.udpAuthKey);
     ret = nvs_get_str(m_handle, kKeyUdpAuthKey, cfg.udpAuthKey, &len);
@@ -152,15 +140,6 @@ esp_err_t NvsConfig::save(const NodeConfig& cfg)
     if (!m_initialized || m_handle == 0) {
         return ESP_ERR_INVALID_STATE;
     }
-
-    // Дебаунс: не сохранять чаще 1 раза в 5 секунд, чтобы не изнашивать flash
-    static TickType_t lastSaveTick = 0;
-    TickType_t now = xTaskGetTickCount();
-    if (now - lastSaveTick < pdMS_TO_TICKS(5000)) {
-        ESP_LOGD(TAG, "Save debounced, skipping");
-        return ESP_OK;
-    }
-    lastSaveTick = now;
 
     esp_err_t ret;
 

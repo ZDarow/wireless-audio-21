@@ -7,8 +7,6 @@
 #include <string.h>
 #include <fcntl.h>
 
-#define WA_DEV_ALLOW_DEFAULTS 1
-
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -30,6 +28,8 @@
 #include "jitter_buffer.h"
 #include "volume_control.h"
 #include "drift_correction.h"
+#include "wa/transport/udp_audio_packet.hpp"
+#include "wa/transport/audio_packet.hpp"
 
 using namespace audio21;
 
@@ -38,15 +38,15 @@ using namespace audio21;
 #endif
 
 #if AUDIO_SATELLITE_SIDE == 1
-static constexpr uint8_t kMyChannel = 0x02; // правый канал
+static constexpr uint8_t kMyChannel = kChannelRight; // правый канал
 #else
-static constexpr uint8_t kMyChannel = 0x01; // левый канал
+static constexpr uint8_t kMyChannel = kChannelLeft;  // левый канал
 #endif
 
 static constexpr uint32_t kSampleRate = 48000;
 static constexpr uint32_t kJitterTargetMs = 20;
 static constexpr uint8_t kEspNowChannel = AUDIO_ESPNOW_CHANNEL;
-static constexpr uint32_t kHeartbeatIntervalMs = 2000;
+static constexpr uint32_t kSatHbIntervalMs = 2000;
 
 static const char *TAG = "satellite";
 
@@ -154,26 +154,34 @@ static bool initUdp() {
 
 static void udpReceiveTick() {
     if (!g_udpReady) return;
-    static int16_t buf[256];
+    static uint8_t buf[1500];
     struct sockaddr_in src;
     socklen_t srcLen = sizeof(src);
     int n = recvfrom(g_udpSock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &srcLen);
-    if (n > 0 && n >= (int)sizeof(audio21::EspNowPacketHeader)) {
-        audio21::EspNowPacketHeader hdr;
-        memcpy(&hdr, buf, sizeof(audio21::EspNowPacketHeader));
-        const int16_t* payload = (const int16_t*)(buf + sizeof(audio21::EspNowPacketHeader));
-        size_t nSamples = (n - sizeof(audio21::EspNowPacketHeader)) / sizeof(int16_t);
+    if (n <= 0) return;
 
-        // Проверяем канал.
-        uint8_t channel = (hdr.magic == kMagicAudioL) ? 0x01 : 0x02;
-        if (channel != kMyChannel) return;
+    audio21::UdpAudioHeader hdr;
+    const uint8_t* payload;
+    size_t payloadSize;
 
-        g_masterOnline = true;
-        g_lastRxMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-        g_packetsRx++;
-        g_udpPacketsRx++;
+    const uint8_t* authKey = reinterpret_cast<const uint8_t*>(g_cfg.udpAuthKey);
+    size_t authKeyLen = strlen(g_cfg.udpAuthKey);
 
-        if (g_jitter) g_jitter->push(payload, nSamples);
+    auto res = audio21::parseUdpPacket(buf, (size_t)n, authKey, authKeyLen,
+                                       hdr, payload, payloadSize);
+    if (res != audio21::UdpAuthResult::Authenticated &&
+        res != audio21::UdpAuthResult::Unauthenticated) {
+        return; // невалидный пакет (bad magic, bad HMAC, etc.)
+    }
+
+    g_masterOnline = true;
+    g_lastRxMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    g_packetsRx++;
+    g_udpPacketsRx++;
+
+    if (g_jitter && payloadSize > 0) {
+        size_t nSamples = payloadSize / sizeof(int16_t);
+        g_jitter->push(reinterpret_cast<const int16_t*>(payload), nSamples);
     }
 }
 
@@ -193,19 +201,23 @@ static void onEspNowPacket(const uint8_t* srcMac, const uint8_t* data, size_t le
 }
 
 // ---------------------------------------------------------------------------
-// Обработка пакета (из loop, не из ISR). Формат: audio21::EspNowPacketHeader (espnow_transport.h)
+// Обработка пакета (из loop, не из ISR). Формат: audio21::AudioPacketHeader (core/wa/transport/audio_packet.hpp)
 // + payload int16 PCM.
 // ---------------------------------------------------------------------------
 static void onPacketProcess(const uint8_t* srcMac, const uint8_t* data, size_t size) {
-    if (size < sizeof(audio21::EspNowPacketHeader)) return;
+    if (size < sizeof(audio21::AudioPacketHeader)) return;
 
-    audio21::EspNowPacketHeader hdr;
-    memcpy(&hdr, data, sizeof(audio21::EspNowPacketHeader));
-    const uint8_t* payload = data + sizeof(audio21::EspNowPacketHeader);
-    size_t payloadSize = size - sizeof(audio21::EspNowPacketHeader);
+    audio21::AudioPacketHeader hdr;
+    memcpy(&hdr, data, sizeof(audio21::AudioPacketHeader));
+    const uint8_t* payload = data + sizeof(audio21::AudioPacketHeader);
+    size_t payloadSize = size - sizeof(audio21::AudioPacketHeader);
 
-    // Discovery-запрос мастера (kMagicDiscovery, broadcast) → запоминаем MAC, отвечаем unicast.
-    if (hdr.magic == kMagicDiscovery) {
+    // Проверяем магию и версию протокола.
+    if (hdr.magic != kPacketMagic) return;
+    if (hdr.protocolVersion != kProtocolVersion) return;
+
+    // Discovery-запрос мастера (kFlagDiscoveryRequest, broadcast) → запоминаем MAC, отвечаем unicast.
+    if (hdr.flags & kFlagDiscoveryRequest) {
         memcpy(g_masterMac.bytes, srcMac, 6);
         g_hasMasterMac = true;
         // sendUnicast сама добавляет пира при первой отправке.
@@ -217,19 +229,18 @@ static void onPacketProcess(const uint8_t* srcMac, const uint8_t* data, size_t s
     }
 
     // Аудио-пакет: только свой канал.
-    uint8_t channel = (hdr.magic == kMagicAudioL) ? 0x01 : 0x02;
-    if (channel != kMyChannel) return;
+    if (hdr.channel != kMyChannel) return;
 
-    // Anti-replay (P6): отклоняем пакеты с sequence <= последнего принятого.
+    // Anti-replay (P6): отклоняем пакеты с packetId <= последнего принятого.
     // Обработка wraparound: если разница > 32768, считаем что это новый цикл.
     if (g_hasLastSequence) {
-        int16_t diff = (int16_t)(hdr.sequence - g_lastSequence);
+        int16_t diff = (int16_t)(hdr.packetId - g_lastSequence);
         if (diff <= 0) {
             // Пакет устаревший или дубликат — отклоняем
             return;
         }
     }
-    g_lastSequence = hdr.sequence;
+    g_lastSequence = hdr.packetId;
     g_hasLastSequence = true;
 
     g_masterOnline = true;
@@ -253,17 +264,22 @@ static void onPacketProcess(const uint8_t* srcMac, const uint8_t* data, size_t s
 // ---------------------------------------------------------------------------
 static void sendHeartbeat() {
     uint8_t buf[16];
-    audio21::EspNowPacketHeader hdr = {};
-    hdr.magic = kMagicDiscovery;
-    hdr.sequence = 0;
+    audio21::AudioPacketHeader hdr = {};
+    hdr.magic = kPacketMagic;
+    hdr.protocolVersion = kProtocolVersion;
+    hdr.flags = kFlagDiscoveryResponse;
     hdr.timestampMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    hdr.packetId = 0;
+    hdr.channel = 0x00;
+    hdr.sampleFormat = kSampleFormatInt16;
+    hdr.payloadLength = 0;
     memcpy(buf, &hdr, sizeof(hdr));
 
     esp_err_t err;
     if (g_hasMasterMac) {
-        err = g_espnow.sendUnicast(g_masterMac.bytes, buf, sizeof(audio21::EspNowPacketHeader));
+        err = g_espnow.sendUnicast(g_masterMac.bytes, buf, sizeof(audio21::AudioPacketHeader));
     } else {
-        err = g_espnow.sendBroadcast(buf, sizeof(audio21::EspNowPacketHeader));
+        err = g_espnow.sendBroadcast(buf, sizeof(audio21::AudioPacketHeader));
     }
     if (err == ESP_OK) {
         g_heartbeatsSent++;
@@ -419,7 +435,7 @@ extern "C" void app_main(void) {
         uint32_t nowMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
 
         // Heartbeat мастеру.
-        if (nowMs - g_lastHeartbeatMs >= kHeartbeatIntervalMs) {
+        if (nowMs - g_lastHeartbeatMs >= kSatHbIntervalMs) {
             g_lastHeartbeatMs = nowMs;
             sendHeartbeat();
         }

@@ -11,7 +11,7 @@ project(wireless-audio-master-idf)
 idf_build_set_property(COMPILE_OPTIONS "-Wno-error=missing-field-initializers" APPEND)
 
 # Разрешаем значения по умолчанию в node_config.h для разработки без реальных учётных данных
-idf_build_set_property(COMPILE_DEFINITIONS "WA_DEV_ALLOW_DEFAULTS=1" APPEND)
 
 # Custom partition table для OTA (требует ota_0, ota_1 разделы)
 set(PARTITION_TABLE partitions.csv)
+

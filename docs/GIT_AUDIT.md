@@ -1,8 +1,8 @@
 # Глубокий аудит Git-репозитория Wireless Audio 2.1
 
-Дата: 12.08.2026
+Дата: 28.11.2026
 Анализируемый репозиторий: `https://github.com/ZDarow/wireless-audio-21.git` (public)
-Анализируемая ревизия: `66b25c7` (main)
+Анализируемая ревизия: `4d9bc1e` (feature/esp-idf-6.1-migration)
 Метод: локальный клон (зеркало origin) + GitHub REST API (gh) + статический анализ
 
 Смежный документ: `docs/REPO_AUDIT.md` (12.08.2026) — аудит стандартов GitHub,
@@ -18,12 +18,12 @@
 | Владелец / имя | `ZDarow` / `wireless-audio-21` |
 | Видимость | public |
 | Дата создания | 09.08.2026 |
-| Ветка по умолчанию | `main` |
-| Лицензия в GitHub | **отсутствует** (`licenseInfo: null`) |
+| Ветка по умолчанию | `feature/esp-idf-6.1-migration` |
+| Лицензия в GitHub | GPL-3.0 (добавлена, коммит 7e0a100) |
 | Размер (disk usage) | 340 КБ |
 | Issues | включены |
 | Homepage | не задана |
-| GitHub Actions runs | **0** (никогда не выполнялись) |
+| GitHub Actions runs | выполняются (workflow_dispatch, T1 закрыт) |
 | Теги / релизы | 0 / 0 |
 | Vulnerability alerts | **отключены** |
 | Dependabot | не настроен |
@@ -33,31 +33,44 @@
 ## 2. Структура репозитория
 
 ```
-/                       # 4 md-файла в корне: ТЗ.md, ТЗ_Веб.md, Primer.md, аудит.txt ⚠️
+/                       # md-файлы в корне: ТЗ.md, ТЗ_Веб.md, Primer.md, README.md, AGENTS.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, LICENSE
 ├── AGENTS.md           # руководство для агентов (актуально)
-├── README.md           # качественный, покрывает быстрый старт + REST
-├── .github/workflows/ci.yml
-├── platformio.ini      # 6 env: 3 целевых S3 + 3 legacy-стенд
+├── README.md           # качественный, покрывает быстрый старт + REST + бейджи CI/license/PIO
+├── CONTRIBUTING.md     # руководство для контрибьюторов
+├── SECURITY.md         # политика безопасности
+├── CHANGELOG.md        # журнал изменений (v0.1.0, v0.0.1)
+├── LICENSE             # GPL-3.0 (добавлен, коммит 7e0a100)
+├── .github/workflows/ci.yml    # CI: host-тесты + сборка S3 + Actions активированы (workflow_dispatch, T1 закрыт)
+├── platformio.ini      # env: master_s3_wifi, satellite_s3_left/right (ESP-IDF v6.1) + legacy env (master_a2dp, satellite_left/right)
 ├── platformio.master.ini  # изолированный core_dir (.pio-core-master)
 ├── config.example.env  # → generated_config.h (gitignored)
-├── config.example.h    # ручной аналог
+├── config/             # secrets.example.h, README (три способа задать секреты)
+├── core/               # чистый C++, без Arduino/IDF/FreeRTOS
+│   ├── include/wa/     # dsp/, transport/, config/, util/
+│   ├── src/
+│   └── CMakeLists.txt
+├── platform/           # HAL: интерфейсы + реализации (arduino/, idf/, host/)
+│   └── include/wa/platform/  # i_i2s, i_espnow, i_udp, i_nvs, i_time, i_web
+├── apps/               # master/, satellite_left/, satellite_right/ (тонкие адаптеры)
+├── boards/             # JSON-профили железа (master_s3.json, satellite_s3_*.json)
+├── protocol/           # спецификация + кодек (audio21.proto.md)
 ├── firmware/
-│   ├── common/         # header-only (config/audio/transport/web/ui/util)
+│   ├── common/         # header-only (переезжает в core/: config/audio/transport/web/ui/util)
 │   ├── master_s3/      # целевой мастер (S3, Wi-Fi UDP)
-│   ├── master/         # legacy A2DP-стенд (C0.2)
+│   ├── master/         # legacy A2DP-стенд (C0.2, отладочный стенд, вне поставки)
 │   └── satellite/      # сателлиты
 ├── scripts/            # generate_config.py, flash_master.sh, flash_satellite.sh
 ├── test/               # host-тесты (5 бинарей) + stubs/ + Makefile
 ├── docs/               # PLAN, TASKS, TASKS_DETAILED, architecture, hardware,
-│                       # wiring, api.http, REPO_AUDIT.md, screenshots/ (пусто)
-└── .vscode/extensions.json
+│                       # wiring, api.http, REPO_AUDIT.md, screenshots/ (пусто), adr/ (0000-0004)
+│   └── adr/            # архитектурные решения (0000-0004)
+├── .vscode/extensions.json
+└── .kilo/              # конфигурация Kilo (docs/, agent/)
 ```
 
 **Положительно:** `config.env` и `.pio*` никогда не коммитились; `generated/`
 исключено из git; бинарников в истории нет; `.gitignore` грамотный.
-**Проблемы:** 4 документа в корне с кириллическими именами (ТЗ.md, ТЗ_Веб.md,
-Primer.md, аудит.txt) — мешают навигации, ломают CI-инструменты без Unicode;
-`docs/screenshots/` пуста и не в git (пустые каталоги не отслеживаются).
+**Проблемы:** `docs/screenshots/` пуста и не в git (пустые каталоги не отслеживаются).
 
 ---
 
@@ -67,11 +80,11 @@ Primer.md, аудит.txt) — мешают навигации, ломают CI-
 |---|---|---|
 | Всего коммитов | 27 | — |
 | Авторов | 1 (`ZDarow <oleg-mordovkin@yandex.ru>`) | ок для соло |
-| Период | 09.08.2026 – 12.08.2026 (4 дня) | очень плотный |
+| Период | 09.08.2026 – 28.11.2026 | инкрементальная разработка с этапами |
 | Граф | строго линейный, без merge | ок для соло, плохо для команды |
 | Мусорных/пустых коммитов | 0 | ✅ |
 | `git fsck` | чисто | ✅ |
-| Веток, кроме main | 0 | ⚠️ |
+| Веток, кроме main | 1 (`feature/esp-idf-6.1-migration`) | ⚠️ нужна защита main + PR |
 | Тегов | 0 | ⚠️ |
 
 **Анализ качества сообщений:**

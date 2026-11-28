@@ -188,7 +188,11 @@ esp_err_t wifi_init(void)
             ESP_LOGE(TAG, "esp_netif_init failed: %s", esp_err_to_name(netif_ret));
             return netif_ret;
         }
-        ESP_ERROR_CHECK(esp_event_loop_create_default());
+        esp_err_t evt_ret = esp_event_loop_create_default();
+        if (evt_ret != ESP_OK && evt_ret != ESP_ERR_INVALID_STATE) {
+            ESP_LOGE(TAG, "esp_event_loop_create_default failed: %s", esp_err_to_name(evt_ret));
+            return evt_ret;
+        }
         wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
         ESP_ERROR_CHECK(esp_wifi_init(&cfg));
         g_wifi_inited = true;

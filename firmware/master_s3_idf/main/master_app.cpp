@@ -656,13 +656,18 @@ static void audioOutTick(uint32_t samplesBudget) {
     int16_t buf[128];
     while (samplesBudget > 0) {
         size_t chunk = samplesBudget > 128 ? 128 : samplesBudget;
+        bool hasAudio = false;
         for (size_t i = 0; i < chunk; i++) {
             int16_t s = 0;
-            if (g_jitter && g_jitter->pop(s))
+            if (g_jitter && g_jitter->pop(s)) {
                 s = g_delaySub->process(s);
+                hasAudio = true;
+            }
             buf[i] = s;
         }
-        g_i2sOut->write(buf, chunk, 100);
+        if (hasAudio) {
+            g_i2sOut->write(buf, chunk, 100);
+        }
         samplesBudget -= chunk;
     }
 }
@@ -805,6 +810,7 @@ void master_init(audio21::platform::ITime* time,
                  audio21::platform::IWeb* web) {
     (void)time; (void)nvs; (void)udp; (void)i2s; (void)web;
 
+    g_nvsConfig = std::make_unique<NvsConfig>();
     esp_err_t ret = g_nvsConfig->init();
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "NVS config init failed: %s", esp_err_to_name(ret));

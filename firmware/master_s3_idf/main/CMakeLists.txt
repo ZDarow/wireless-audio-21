@@ -22,4 +22,4 @@ idf_component_register(SRCS "main.cpp"
                  "../../../firmware/common/util"
     PRIV_REQUIRES esp_wifi esp_netif esp_http_server esp_https_ota app_update cjson lwip nvs_flash nvs_config espnow_transport i2s_output udp_audio web_server dns_captive mdns_raw ota_update esp_driver_uart board_config esp_timer esp_driver_i2s)
 
-target_compile_definitions(${COMPONENT_LIB} PRIVATE GENERATED_CONFIG_H WA_DEV_ALLOW_DEFAULTS=1)
+target_compile_definitions(${COMPONENT_LIB} PRIVATE GENERATED_CONFIG_H)

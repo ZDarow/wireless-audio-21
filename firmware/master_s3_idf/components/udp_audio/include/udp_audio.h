@@ -15,17 +15,16 @@ static constexpr uint16_t kMagicUnauth = 0xA210; // без аутентифик�
 static constexpr uint16_t kMagicAuth   = 0xA211; // с HMAC-SHA256 аутентификацией
 
 // Заголовок UDP аудио пакета (смартфон → мастер)
+// HMAC (8 байт) следует ПОСЛЕ payload, не в заголовке.
 #pragma pack(push, 1)
 struct UdpAudioHeader {
     uint16_t magic;              // kMagicUnauth или kMagicAuth
     uint16_t sequence;           // порядковый номер пакета
     uint32_t timestampSamples;   // метка времени в семплах (для clock recovery)
-    uint8_t  hmac[32];           // HMAC-SHA256 (только для kMagicAuth)
-    // payload следует сразу после заголовка (для kMagicUnauth hmac отсутствует)
 };
 #pragma pack(pop)
 
-static_assert(sizeof(UdpAudioHeader) == 40, "UDP audio header must be 40 bytes (with HMAC)");
+static_assert(sizeof(UdpAudioHeader) == 8, "UDP audio header must be 8 bytes");
 
 // Коллбек приёма PCM данных
 class UdpAudioRxCallback {

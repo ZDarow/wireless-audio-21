@@ -69,9 +69,10 @@ bool UdpAudio::verifyHmac(const uint8_t* data, size_t len, const uint8_t* hmac)
         return true; // аутентификация не включена
     }
 
-    // mbedtls 4.x HMAC API
+    // mbedtls 4.x HMAC API. Сравниваем только первые kUdpAuthHmacSize = 8 байт
+    // (требуется udp_audio_packet.hpp).
     unsigned char computed[32];
-    size_t hmacLen = 32;
+    size_t hmacLen = 8; // kUdpAuthHmacSize
 
     mbedtls_md_context_t ctx;
     mbedtls_md_init(&ctx);
@@ -81,9 +82,9 @@ bool UdpAudio::verifyHmac(const uint8_t* data, size_t len, const uint8_t* hmac)
     mbedtls_md_hmac_finish(&ctx, computed);
     mbedtls_md_free(&ctx);
 
-    // Постоянное время сравнения
+    // Постоянное время сравнения первых 8 байт
     int diff = 0;
-    for (size_t i = 0; i < 32 && i < hmacLen; i++) {
+    for (size_t i = 0; i < hmacLen; i++) {
         diff |= computed[i] ^ hmac[i];
     }
     return diff == 0;
@@ -120,8 +121,27 @@ esp_err_t UdpAudio::receive(uint32_t timeoutMs, UdpAudioRxCallback* cb)
     }
 
     UdpAudioHeader* hdr = reinterpret_cast<UdpAudioHeader*>(m_rxBuffer);
-    uint8_t* payload = m_rxBuffer + sizeof(UdpAudioHeader);
-    size_t payloadLen = n - sizeof(UdpAudioHeader);
+
+    // Определяем размер payload в зависимости от типа пакета.
+    // Структура пакета: [header(8)][payload(N)][hmac(8)] для kMagicAuth,
+    //                   [header(8)][payload(N)] для kMagicUnauth.
+    size_t payloadLen;
+    const uint8_t* receivedHmac = nullptr;
+
+    if (hdr->magic == kMagicAuth) {
+        if (n < (ssize_t)(sizeof(UdpAudioHeader) + 8)) {
+            ESP_LOGW(TAG, "auth packet too small: %d bytes", n);
+            m_authFailCount++;
+            return ESP_ERR_INVALID_SIZE;
+        }
+        payloadLen = n - sizeof(UdpAudioHeader) - 8; // вычитаем HMAC в конце
+        receivedHmac = m_rxBuffer + sizeof(UdpAudioHeader) + payloadLen;
+    } else if (hdr->magic == kMagicUnauth) {
+        payloadLen = n - sizeof(UdpAudioHeader);
+    } else {
+        ESP_LOGW(TAG, "unknown magic: 0x%04x", hdr->magic);
+        return ESP_ERR_INVALID_STATE;
+    }
 
     // Проверка аутентификации
     bool authOk = false;
@@ -131,10 +151,7 @@ esp_err_t UdpAudio::receive(uint32_t timeoutMs, UdpAudioRxCallback* cb)
             m_authFailCount++;
             return ESP_ERR_INVALID_SIZE;
         }
-        // HMAC поле находится в заголовке по смещению 8 (32 байта)
-        // HMAC считается над: magic(2) + sequence(2) + timestampSamples(4) + payload(payloadLen)
-        // Данные в буфере: [magic(2)][seq(2)][ts(4)][hmac(32)][payload(N)]
-        // Нужно скопировать magic+seq+ts и payload, пропуская поле hmac
+        // HMAC считается над: header(8) + payload(payloadLen)
         if (payloadLen > 1200) {
             ESP_LOGW(TAG, "payload too large for HMAC buffer: %zu bytes", payloadLen);
             m_authFailCount++;
@@ -146,7 +163,7 @@ esp_err_t UdpAudio::receive(uint32_t timeoutMs, UdpAudioRxCallback* cb)
         hmacDataLen += 8;
         memcpy(hmacData + hmacDataLen, m_rxBuffer + sizeof(UdpAudioHeader), payloadLen);  // payload
         hmacDataLen += payloadLen;
-        authOk = verifyHmac(hmacData, hmacDataLen, hdr->hmac);
+        authOk = verifyHmac(hmacData, hmacDataLen, receivedHmac);
         if (!authOk) {
             m_authFailCount++;
             ESP_LOGW(TAG, "HMAC verification failed");
@@ -160,9 +177,6 @@ esp_err_t UdpAudio::receive(uint32_t timeoutMs, UdpAudioRxCallback* cb)
             return ESP_ERR_INVALID_STATE;
         }
         authOk = true;
-    } else {
-        ESP_LOGW(TAG, "unknown magic: 0x%04x", hdr->magic);
-        return ESP_ERR_INVALID_STATE;
     }
 
     // Payload должен быть чётным числом байт (стерео int16)
@@ -176,7 +190,7 @@ esp_err_t UdpAudio::receive(uint32_t timeoutMs, UdpAudioRxCallback* cb)
         return ESP_OK;
     }
 
-    const int16_t* pcm = reinterpret_cast<const int16_t*>(payload);
+    const int16_t* pcm = reinterpret_cast<const int16_t*>(m_rxBuffer + sizeof(UdpAudioHeader));
     cb->onPcm(pcm, nSamplesPerChannel);
 
     return ESP_OK;

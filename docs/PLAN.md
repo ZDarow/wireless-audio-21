@@ -8,7 +8,7 @@
 
 ## 1. Видение архитектуры
 
-Система — **3 узла** на ESP32, общий код вынесен в `firmware/common` (header-only):
+Система — **3 узла** на ESP32, общий код вынесен в `core/include/wa/` (header-only, без Arduino/IDF/FreeRTOS) и `platform/include/wa/` (HAL интерфейсы):
 
 ```
 Smartphone (A2DP / Wi-Fi)
@@ -28,7 +28,7 @@ Smartphone (A2DP / Wi-Fi)
 
 Ключевые принципы:
 
-- **Общий код — header-only** (`firmware/common`): компилируется в каждый узел,
+- **Общий код — header-only** (`core/include/wa/` + `platform/include/wa/`): компилируется в каждый узел,
   без дублирования. Подключается через `-I` в `platformio.ini`.
 - **Роли** разделяются `src_dir` в `platformio.ini` (master / satellite), а не
   препроцессором — чистая изоляция.
@@ -45,7 +45,7 @@ Smartphone (A2DP / Wi-Fi)
 
 | # | Требование | Статус |
 |---|---|---|
-| F1 | Приём A2DP со смартфона | 🔨 в каркасе |
+| F1 | Приём Wi-Fi UDP PCM со смартфона (магия 0xA210) | ✅ реализовано |
 | F2 | DSP: громкость, тембр, limiter | ✅ каркас |
 | F3 | Кроссовер LPF/HPF, частота раздела 70–120 Гц | ✅ каркас |
 | F4 | Задержки L/R/Sub 0–200 мс | ✅ каркас |
@@ -57,7 +57,7 @@ Smartphone (A2DP / Wi-Fi)
 | F10 | Сателлит: приём, jitter buffer, задержка, I2S | ✅ каркас |
 | F11 | Web UI + REST API | ✅ реализовано |
 | F12 | OLED + энкодер | ⬜ следующая итерация |
-| F13 | Wi-Fi UDP источник | ⬜ следующая итерация |
+| F13 | Wi-Fi UDP источник | ✅ реализовано |
 
 ### 2.2 Нефункциональные требования
 
@@ -79,11 +79,31 @@ Smartphone (A2DP / Wi-Fi)
 
 ```
 wireless-audio-21/
-├── platformio.ini              # env: master_a2dp, satellite_left/right (legacy core 2.0.17)
-├── platformio.master.ini       # master_s3_wifi + satellite_s3_left/right: изолированный core 3.x (pioarduino)
+├── platformio.ini              # env: master_s3_wifi, satellite_s3_left/right (ESP-IDF v6.1) + legacy env (master_a2dp, satellite_left/right)
 ├── config.example.env          # переменные окружения → generated_config.h
+├── config/                     # secrets.example.h, README
+├── core/                       # чистый C++, без Arduino/IDF/FreeRTOS
+│   ├── include/wa/
+│   │   ├── dsp/        pcm_pipeline.h, crossover.h, limiter.h, tone.h, delay_line.h
+│   │   ├── transport/  audio_packet.h, udp_audio_packet.h, auth.h, replay_cache.h, drift_correction.h
+│   │   ├── config/     node_config.hpp (структуры настроек)
+│   │   └── util/       logger.h, timing.h, clamp.h, ring_buffer.h
+│   ├── src/
+│   └── CMakeLists.txt
+├── platform/                   # HAL: интерфейсы + реализации
+│   ├── include/wa/platform/    # i_i2s, i_espnow, i_udp, i_nvs, i_time, i_web
+│   ├── arduino/                # реализации поверх Arduino-ESP32
+│   ├── idf/                    # реализации поверх ESP-IDF v6.1
+│   └── host/                   # моки для хост-тестов
+├── apps/
+│   ├── master/                 # master_app.{h,cpp}, main.cpp (тонкий адаптер)
+│   ├── satellite_left/         # main.cpp
+│   └── satellite_right/        # main.cpp
+├── boards/                     # JSON-профили железа (master_s3.json, satellite_s3_*.json)
+├── protocol/                   # спецификация + codec
+│   └── audio21.proto.md
 ├── firmware/
-│   ├── common/                 # header-only, общий код
+│   ├── common/                 # header-only, общий код (переезжает в core/)
 │   │   ├── config/   node_config.h, storage.h (NVS, миграции v1..v4)
 │   │   ├── audio/    crossover.h, delay_line.h, volume_control.h, pcm_pipeline.h,
 │   │   │            jitter_buffer.h, udp_audio_receiver.h, i2s_output.h
@@ -98,7 +118,12 @@ wireless-audio-21/
 ├── scripts/                    # generate_config.py, flash_master.sh, flash_satellite.sh
 ├── test/                       # host-тесты (make test) + stubs/
 ├── docs/                       # PLAN, TASKS, architecture, hardware, wiring, REPO_AUDIT
+│   └── adr/                    # архитектурные решения (0000-0004)
 ├── .github/workflows/ci.yml    # CI: host-тесты + сборка S3
+├── CONTRIBUTING.md
+├── SECURITY.md
+├── CHANGELOG.md
+├── LICENSE
 └── README.md
 ```
 

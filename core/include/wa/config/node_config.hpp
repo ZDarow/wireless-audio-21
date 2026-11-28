@@ -222,7 +222,7 @@ struct NodeConfig {
 
     AudioSource source = AudioSource::A2DP;
     TransportMode transport = TransportMode::EspNow;
-    WifiMode wifiMode = WifiMode::Sta;
+    WifiMode wifiMode = WifiMode::ApDirect;
 
     uint32_t sampleRate = AUDIO_SAMPLE_RATE;
     uint8_t bitsPerSample = AUDIO_BITS_PER_SAMPLE;

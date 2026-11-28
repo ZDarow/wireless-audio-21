@@ -37,21 +37,18 @@ esp_err_t I2sOutput::init(const I2sOutputPins& pins, uint32_t sampleRate, bool m
         return ret;
     }
 
-    // Конфигурация стандартного I2S
+    // Конфигурация стандартного I2S (zero-init для совместимости с C++)
     i2s_data_bit_width_t bitWidth = mono ? I2S_DATA_BIT_WIDTH_16BIT : I2S_DATA_BIT_WIDTH_32BIT;
     i2s_slot_mode_t slotMode = mono ? I2S_SLOT_MODE_MONO : I2S_SLOT_MODE_STEREO;
-    i2s_std_config_t std_cfg = {
-        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sampleRate),
-        .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(bitWidth, slotMode),
-        .gpio_cfg = {
-            .mclk = I2S_GPIO_UNUSED,    // PCM5102A не нуждается в MCLK
-            .bclk = static_cast<gpio_num_t>(pins.bck),
-            .ws   = static_cast<gpio_num_t>(pins.ws),
-            .dout = static_cast<gpio_num_t>(pins.data),
-            .din  = I2S_GPIO_UNUSED,
-            .invert_flags = {},
-        },
-    };
+    i2s_std_config_t std_cfg = {};
+    std_cfg.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(sampleRate);
+    std_cfg.slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(bitWidth, slotMode);
+    std_cfg.gpio_cfg.mclk = I2S_GPIO_UNUSED;    // PCM5102A не нуждается в MCLK
+    std_cfg.gpio_cfg.bclk = static_cast<gpio_num_t>(pins.bck);
+    std_cfg.gpio_cfg.ws = static_cast<gpio_num_t>(pins.ws);
+    std_cfg.gpio_cfg.dout = static_cast<gpio_num_t>(pins.data);
+    std_cfg.gpio_cfg.din = I2S_GPIO_UNUSED;
+    std_cfg.gpio_cfg.invert_flags = {};
 
     ret = i2s_channel_init_std_mode(m_txHandle, &std_cfg);
     if (ret != ESP_OK) {
