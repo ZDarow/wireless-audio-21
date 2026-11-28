@@ -473,7 +473,7 @@ static esp_err_t otaUpdateFileCallback(const uint8_t* data, size_t size,
         mbedtls_md_context_t ctx;
         mbedtls_md_init(&ctx);
         mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
-        mbedtls_md_starts(&ctx, hmacKey, keyLen);
+        mbedtls_md_hmac_starts(&ctx, hmacKey, keyLen);
         mbedtls_md_update(&ctx, data, size);
         mbedtls_md_finish(&ctx, computed);
         mbedtls_md_free(&ctx);
@@ -735,7 +735,7 @@ static const audio21::WebServerCallbacks g_webCallbacks = {
         wifi_scan_and_log();
         return snprintf(buf, bufSize, "{\"ok\":true}");
     },
-    .wifiSetMode = [](int mode) -> esp_err_t { return ESP_OK; },
+    .wifiSetMode = [](const char* mode) -> esp_err_t { return ESP_OK; },
     .wifiSetApPassword = [](const char* pwd) -> esp_err_t { return ESP_OK; },
     .setHostname = [](const char* hostname) -> esp_err_t {
         strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
