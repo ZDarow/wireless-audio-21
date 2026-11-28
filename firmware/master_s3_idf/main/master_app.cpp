@@ -21,6 +21,7 @@
 #include "esp_netif.h"
 #include "driver/uart.h"
 #include "mbedtls/md.h"
+#include "psa/crypto.h"
 
 // platform-интерфейсы (уже переданы из main.cpp)
 using audio21::platform::IWeb;
@@ -470,13 +471,25 @@ static esp_err_t otaUpdateFileCallback(const uint8_t* data, size_t size,
             signature[i] = (uint8_t)byte;
         }
         unsigned char computed[32];
-        mbedtls_md_context_t ctx;
-        mbedtls_md_init(&ctx);
-        mbedtls_md_hmac_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256));
-        mbedtls_md_hmac_starts(&ctx, hmacKey, keyLen);
-        mbedtls_md_hmac_update(&ctx, data, size);
-        mbedtls_md_hmac_finish(&ctx, computed);
-        mbedtls_md_free(&ctx);
+        size_t computed_len = 0;
+        mbedtls_svc_key_id_t key = MBEDTLS_SVC_KEY_ID_INIT;
+        psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+        psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE | PSA_KEY_USAGE_VERIFY_MESSAGE);
+        psa_set_key_algorithm(&attributes, PSA_ALG_HMAC(PSA_ALG_SHA_256));
+        psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
+        psa_status_t status = psa_import_key(&attributes, hmacKey, keyLen, &key);
+        if (status != PSA_SUCCESS) {
+            ESP_LOGE(TAG, "Failed to import HMAC key: %d", (int)status);
+            return ESP_ERR_INVALID_ARG;
+        }
+        status = psa_mac_compute(key, PSA_ALG_HMAC(PSA_ALG_SHA_256),
+                                 data, size,
+                                 computed, sizeof(computed), &computed_len);
+        psa_destroy_key(key);
+        if (status != PSA_SUCCESS || computed_len != 32) {
+            ESP_LOGE(TAG, "HMAC computation failed: %d", (int)status);
+            return ESP_ERR_INVALID_ARG;
+        }
         int diff = 0;
         for (size_t i = 0; i < 32; i++) diff |= computed[i] ^ signature[i];
         if (diff != 0) {
