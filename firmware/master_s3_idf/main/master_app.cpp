@@ -23,7 +23,6 @@
 #include "mbedtls/md.h"
 
 // platform-интерфейсы (уже переданы из main.cpp)
-using audio21::platform::WaErr;
 using audio21::platform::IWeb;
 
 // DSP модули (из core/)
@@ -408,7 +407,7 @@ static esp_err_t logoutCallback(const char* token) {
     for (size_t i = 0; i < kMaxSessions; i++) {
         if (g_sessions[i].active && strcmp(g_sessions[i].token, token) == 0) {
             g_sessions[i].active = false;
-            return WaErr::Ok;
+            return ESP_OK;
         }
     }
     return ESP_FAIL;
@@ -691,95 +690,81 @@ static void wifi_scan_and_log(void) {
     }
 }
 
-static const audio21::platform::WebServerCallbacks g_webCallbacks = {
-    .audio = {
-        .getStatus = [](char* buf, size_t bufSize) -> int {
-            return snprintf(buf, bufSize, "{\"volume\":%d,\"crossover\":%d,\"mute\":%s}",
-                            g_volumePercent, g_crossoverHz, g_cfg.mute ? "true" : "false");
-        },
-        .setVolume = [](int volume) -> WaErr {
-            g_volumePercent = volume;
-            g_pipeline.setVolume(volume);
-            return WaErr::Ok;
-        },
-        .getVolume = []() -> int { return g_volumePercent; },
-        .setMute = [](bool mute) -> WaErr {
-            g_cfg.mute = mute;
-            g_pipeline.setMute(mute);
-            return WaErr::Ok;
-        },
-        .getMute = []() -> bool { return g_cfg.mute; },
-        .setTone = [](float bass, float treble) -> WaErr {
-            g_pipeline.setTone(bass, treble);
-            return WaErr::Ok;
-        },
-        .getTone = [](float* bass, float* treble) {
-            *bass = 0.0f; *treble = 0.0f;
-        },
-        .setChannelVolumes = [](int left, int right, int sub) -> WaErr {
-            g_pipeline.setChannelVolumes(left, right, sub);
-            return WaErr::Ok;
-        },
-        .getChannelVolumes = [](int* left, int* right, int* sub) {
-            *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
-        },
-        .setCrossoverHz = [](int hz) -> WaErr {
-            g_crossoverHz = hz;
-            g_pipeline.setCrossoverHz(hz);
-            return WaErr::Ok;
-        },
-        .getCrossoverHz = []() -> int { return g_crossoverHz; },
-        .setDelay = [](const char* channel, int delayMs) -> WaErr {
-            return WaErr::Ok;
-        },
-        .getDelay = [](const char* channel) -> int { return 0; },
+static const audio21::WebServerCallbacks g_webCallbacks = {
+    .getStatus = [](char* buf, size_t bufSize) -> int {
+        return snprintf(buf, bufSize, "{\"volume\":%d,\"crossover\":%d,\"mute\":%s}",
+                        g_volumePercent, g_crossoverHz, g_cfg.mute ? "true" : "false");
     },
-    .wifi = {
-        .wifiScan = [](char* buf, size_t bufSize) -> int {
-            wifi_scan_and_log();
-            return snprintf(buf, bufSize, "{\"ok\":true}");
-        },
-        .wifiSetMode = [](int mode) -> WaErr { return WaErr::Ok; },
-        .wifiSetApPassword = [](const char* pwd) -> WaErr { return WaErr::Ok; },
-        .setHostname = [](const char* hostname) -> WaErr {
-            strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
-            g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
-            return WaErr::Ok;
-        },
-        .getWifiConfig = [](char* buf, size_t bufSize) -> int {
-            return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
-                            (int)g_cfg.wifiMode, g_cfg.wifiSsid);
-        },
-        .setWifiConfig = [](const char* json) -> WaErr { return WaErr::Ok; },
+    .setVolume = [](int volume) -> esp_err_t {
+        g_volumePercent = volume;
+        g_pipeline.setVolume(volume);
+        return ESP_OK;
     },
-    .network = {
-        .netInternetStatus = netInternetStatusCallback,
-        .netInternetCheck = netInternetCheckCallback,
+    .getVolume = []() -> int { return g_volumePercent; },
+    .setMute = [](bool mute) -> esp_err_t {
+        g_cfg.mute = mute;
+        g_pipeline.setMute(mute);
+        return ESP_OK;
     },
-    .config = {
-        .configExport = configExportCallback,
-        .configImport = configImportCallback,
-        .logsGet = logsGetCallback,
-        .diagnosticsGet = diagnosticsGetCallback,
+    .getMute = []() -> bool { return g_cfg.mute; },
+    .setTone = [](float bass, float treble) -> esp_err_t {
+        g_pipeline.setTone(bass, treble);
+        return ESP_OK;
     },
-    .agent = {
-        .agentHealth = agentHealthCallback,
-        .agentDiagnostics = agentDiagnosticsCallback,
-        .agentPing = agentPingCallback,
+    .getTone = [](float* bass, float* treble) {
+        *bass = 0.0f; *treble = 0.0f;
     },
-    .system = {
-        .reboot = rebootCallback,
-        .factoryReset = factoryResetCallback,
-        .otaUpdate = otaUpdateCallback,
-        .otaUpdateFile = otaUpdateFileCallback,
+    .setChannelVolumes = [](int left, int right, int sub) -> esp_err_t {
+        g_pipeline.setChannelVolumes(left, right, sub);
+        return ESP_OK;
     },
-    .auth = {
-        .getCsrfToken = getCsrfTokenCallback,
-        .validateCsrfToken = validateCsrfTokenCallback,
-        .login = loginCallback,
-        .logout = logoutCallback,
-        .adminSetup = adminSetupCallback,
+    .getChannelVolumes = [](int* left, int* right, int* sub) {
+        *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
     },
+    .setCrossoverHz = [](int hz) -> esp_err_t {
+        g_crossoverHz = hz;
+        g_pipeline.setCrossoverHz(hz);
+        return ESP_OK;
+    },
+    .getCrossoverHz = []() -> int { return g_crossoverHz; },
+    .setDelay = [](const char* channel, int delayMs) -> esp_err_t {
+        return ESP_OK;
+    },
+    .getDelay = [](const char* channel) -> int { return 0; },
+    .wifiScan = [](char* buf, size_t bufSize) -> int {
+        wifi_scan_and_log();
+        return snprintf(buf, bufSize, "{\"ok\":true}");
+    },
+    .wifiSetMode = [](int mode) -> esp_err_t { return ESP_OK; },
+    .wifiSetApPassword = [](const char* pwd) -> esp_err_t { return ESP_OK; },
+    .setHostname = [](const char* hostname) -> esp_err_t {
+        strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
+        g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
+        return ESP_OK;
+    },
+    .getWifiConfig = [](char* buf, size_t bufSize) -> int {
+        return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
+                        (int)g_cfg.wifiMode, g_cfg.wifiSsid);
+    },
+    .setWifiConfig = [](const char* json) -> esp_err_t { return ESP_OK; },
+    .netInternetStatus = netInternetStatusCallback,
+    .netInternetCheck = netInternetCheckCallback,
+    .configExport = configExportCallback,
+    .configImport = configImportCallback,
+    .logsGet = logsGetCallback,
+    .diagnosticsGet = diagnosticsGetCallback,
+    .agentHealth = agentHealthCallback,
+    .agentDiagnostics = agentDiagnosticsCallback,
+    .agentPing = agentPingCallback,
+    .reboot = rebootCallback,
+    .factoryReset = factoryResetCallback,
+    .otaUpdate = otaUpdateCallback,
+    .otaUpdateFile = otaUpdateFileCallback,
+    .getCsrfToken = getCsrfTokenCallback,
+    .validateCsrfToken = validateCsrfTokenCallback,
+    .login = loginCallback,
+    .logout = logoutCallback,
+    .adminSetup = adminSetupCallback,
 };
 
 void nvsSaveTick(uint32_t nowMs) {
