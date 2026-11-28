@@ -49,6 +49,7 @@ esp_err_t I2sOutput::init(const I2sOutputPins& pins, uint32_t sampleRate, bool m
             .ws   = static_cast<gpio_num_t>(pins.ws),
             .dout = static_cast<gpio_num_t>(pins.data),
             .din  = I2S_GPIO_UNUSED,
+            .invert_flags = {},
         },
     };
 
