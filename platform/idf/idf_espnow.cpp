@@ -34,10 +34,10 @@ public:
 
     void on_recv(EspNowRxCallback cb) override {
         m_rx_cb = std::move(cb);
-        esp_now_register_recv_cb([](const uint8_t* mac, const uint8_t* data,
+        esp_now_register_recv_cb([this](const esp_now_recv_info* recv_info, const uint8_t* data,
                                      int len) {
             MacAddr addr;
-            for (int i = 0; i < 6; i++) addr[i] = mac[i];
+            for (int i = 0; i < 6; i++) addr[i] = recv_info->src_addr[i];
             if (m_rx_cb) m_rx_cb(data, len, addr);
         });
     }
