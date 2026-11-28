@@ -11,6 +11,8 @@ class IdfEspNow : public audio21::platform::IEspNow {
 public:
     ~IdfEspNow() override { end(); }
 
+    static IdfEspNow* g_instance;
+
     bool begin() override {
         wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
         if (esp_wifi_init(&cfg) != ESP_OK) return false;
@@ -34,11 +36,12 @@ public:
 
     void on_recv(EspNowRxCallback cb) override {
         m_rx_cb = std::move(cb);
-        esp_now_register_recv_cb([this](const esp_now_recv_info* recv_info, const uint8_t* data,
+        g_instance = this;
+        esp_now_register_recv_cb([](const esp_now_recv_info* recv_info, const uint8_t* data,
                                      int len) {
             MacAddr addr;
             for (int i = 0; i < 6; i++) addr[i] = recv_info->src_addr[i];
-            if (m_rx_cb) m_rx_cb(data, len, addr);
+            if (g_instance && g_instance->m_rx_cb) g_instance->m_rx_cb(data, len, addr);
         });
     }
 
@@ -79,6 +82,8 @@ public:
 private:
     EspNowRxCallback m_rx_cb;
 };
+
+IdfEspNow* IdfEspNow::g_instance = nullptr;
 
 audio21::platform::IEspNow* create_espnow() {
     return new IdfEspNow();
