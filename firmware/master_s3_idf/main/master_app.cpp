@@ -701,6 +701,12 @@ static const audio21::WebServerCallbacks g_webCallbacks = {
         return ESP_OK;
     },
     .getVolume = []() -> int { return g_volumePercent; },
+    .setCrossoverHz = [](int hz) -> esp_err_t {
+        g_crossoverHz = hz;
+        g_pipeline.setCrossoverHz(hz);
+        return ESP_OK;
+    },
+    .getCrossoverHz = []() -> int { return g_crossoverHz; },
     .setMute = [](bool mute) -> esp_err_t {
         g_cfg.mute = mute;
         g_pipeline.setMute(mute);
@@ -721,12 +727,6 @@ static const audio21::WebServerCallbacks g_webCallbacks = {
     .getChannelVolumes = [](int* left, int* right, int* sub) {
         *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
     },
-    .setCrossoverHz = [](int hz) -> esp_err_t {
-        g_crossoverHz = hz;
-        g_pipeline.setCrossoverHz(hz);
-        return ESP_OK;
-    },
-    .getCrossoverHz = []() -> int { return g_crossoverHz; },
     .setDelay = [](const char* channel, int delayMs) -> esp_err_t {
         return ESP_OK;
     },
