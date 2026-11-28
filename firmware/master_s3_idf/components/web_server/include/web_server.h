@@ -135,6 +135,10 @@ struct WebServerCallbacks {
     esp_err_t (*adminSetup)(const char* username, const char* password);
 };
 
+// Глобальные функции доступа к CSRF токену из main.cpp
+const char* web_server_get_csrf_token(void);
+bool web_server_validate_csrf_token(const char* token);
+
 class WebServer {
 public:
     WebServer() = default;
