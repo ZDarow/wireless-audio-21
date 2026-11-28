@@ -29,20 +29,15 @@ esp_err_t ota_update_start(const char *url)
 
     ESP_LOGI(TAG, "Starting OTA update from: %s", url);
 
-    esp_http_client_config_t http_config = {
-        .url = url,
-        .timeout_ms = 30000,
-        .keep_alive_enable = true,
-    };
+    esp_http_client_config_t http_config = {};
+    http_config.url = url;
+    http_config.timeout_ms = 30000;
+    http_config.keep_alive_enable = true;
     http_config.crt_bundle_attach = esp_crt_bundle_attach;
 
-    esp_https_ota_config_t ota_config = {
-        .http_config = &http_config,
-        .partition = NULL,
-        .ota_resumption = {},
-        .ota_image_bytes_written = 0,
-        .finalize_with_copy = {},
-    };
+    esp_https_ota_config_t ota_config = {};
+    ota_config.http_config = &http_config;
+    ota_config.partition = NULL;
 
     esp_err_t ret = esp_https_ota(&ota_config);
     if (ret == ESP_OK) {
