@@ -470,8 +470,13 @@ static esp_err_t otaUpdateFileCallback(const uint8_t* data, size_t size,
             signature[i] = (uint8_t)byte;
         }
         unsigned char computed[32];
-        mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), hmacKey, keyLen,
-                        data, size, computed);
+        mbedtls_md_context_t ctx;
+        mbedtls_md_init(&ctx);
+        mbedtls_md_hmac_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256));
+        mbedtls_md_hmac_starts(&ctx, hmacKey, keyLen);
+        mbedtls_md_hmac_update(&ctx, data, size);
+        mbedtls_md_hmac_finish(&ctx, computed);
+        mbedtls_md_free(&ctx);
         int diff = 0;
         for (size_t i = 0; i < 32; i++) diff |= computed[i] ^ signature[i];
         if (diff != 0) {
