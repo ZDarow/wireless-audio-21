@@ -398,16 +398,14 @@ extern "C" void app_main(void) {
     }
 
     // UART консоль
-    uart_config_t uartCfg = {
-        .baud_rate = 115200,
-        .data_bits = UART_DATA_8_BITS,
-        .parity = UART_PARITY_DISABLE,
-        .stop_bits = UART_STOP_BITS_1,
-        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-        .rx_flow_ctrl_thresh = 0,
-        .rx_glitch_filt_thresh = 0,
-        .flags = {{}},
-    };
+    uart_config_t uartCfg = {};
+    uartCfg.baud_rate = 115200;
+    uartCfg.data_bits = UART_DATA_8_BITS;
+    uartCfg.parity = UART_PARITY_DISABLE;
+    uartCfg.stop_bits = UART_STOP_BITS_1;
+    uartCfg.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
+    uartCfg.rx_flow_ctrl_thresh = 0;
+    uartCfg.rx_glitch_filt_thresh = 0;
     uart_param_config(UART_NUM_0, &uartCfg);
     uart_set_pin(UART_NUM_0, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
     uart_driver_install(UART_NUM_0, 256, 0, 0, NULL, 0);

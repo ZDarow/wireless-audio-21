@@ -41,7 +41,6 @@ esp_err_t ota_update_start(const char *url)
         .partition = NULL,
         .ota_resumption = {},
         .ota_image_bytes_written = 0,
-        .final = {},
         .finalize_with_copy = {},
     };
 
