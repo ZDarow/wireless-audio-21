@@ -406,7 +406,7 @@ extern "C" void app_main(void) {
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
         .rx_flow_ctrl_thresh = 0,
         .rx_glitch_filt_thresh = 0,
-        .flags = {},
+        .flags = {{}},
     };
     uart_param_config(UART_NUM_0, &uartCfg);
     uart_set_pin(UART_NUM_0, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);

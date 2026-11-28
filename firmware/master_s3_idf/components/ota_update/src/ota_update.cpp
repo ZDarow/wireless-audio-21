@@ -39,6 +39,10 @@ esp_err_t ota_update_start(const char *url)
     esp_https_ota_config_t ota_config = {
         .http_config = &http_config,
         .partition = NULL,
+        .ota_resumption = {},
+        .ota_image_bytes_written = 0,
+        .final = {},
+        .finalize_with_copy = {},
     };
 
     esp_err_t ret = esp_https_ota(&ota_config);
