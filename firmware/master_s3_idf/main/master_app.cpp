@@ -134,7 +134,7 @@ static constexpr uint32_t kSatelliteTimeoutLocalMs = 6000;
 static constexpr uint32_t kDiscoveryIntervalMs = 3000;
 
 char g_adminSalt[33] = {0};
-char g_adminUsername[32] = {0};
+char g_adminUsername[32] = "admin";
 char g_adminPasswordHash[65] = {0};
 bool g_adminSetupDone = false;
 
@@ -343,9 +343,6 @@ struct Session {
 };
 
 static Session g_sessions[kMaxSessions];
-static char g_adminUsername[32] = "admin";
-static char g_adminPasswordHash[65] = {0};
-static bool g_adminSetupDone = false;
 
 static void sha256Hex(const char* input, char* outputHex) {
     mbedtls_md_context_t ctx;
