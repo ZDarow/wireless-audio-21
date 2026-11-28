@@ -231,6 +231,18 @@
 - **Конфликты**: нет
 - **Решения**: коммит cf9893a, ветка feature/esp-idf-6.1-migration, pushed to https://github.com/ZDarow/wireless-audio-21.git
 
+### Запись 18 — Заполнение config.env для железа
+- **Дата**: 28.11.2026
+- **Время**: 16:22
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Заполнение config.env
+- **Задача**: Заменить placeholder/небезопасные значения в config.env на сгенерированные ключи безопасности; добавить чёткие метки для данных пользователя (Wi-Fi credentials, MAC сателлитов); перегенерировать generated_config.h
+- **Результат**: Коммит 1991799 запушен в origin. Заменены: AUDIO_WIFI_AP_PASSWORD (был 1234567890 → сгенерированный 20-символьный), AUDIO_ESPNOW_PMK/LMK (сгенерированы 16-символьные), AUDIO_UDP_AUTH_KEY (сгенерирован 48-символьный). Placeholders: AUDIO_WIFI_SSID/PASSWORD (<<ВАШ_SSID>> / <<ВАШ_ПАРОЛЬ_Wi-Fi>>), AUDIO_LEFT/RIGHT_SAT_MAC (AA:BB:CC:DD:EE:01/02). generated_config.h перегенерирован (32 макроса, скрипт generate_config.py отработал без ошибок).
+- **Файлы**: config.env, firmware/common/generated/generated_config.h
+- **Проблемы**: нет
+- **Конфликты**: нет
+- **Решения**: коммит 1991799, pushed to https://github.com/ZDarow/wireless-audio-21.git
+
 ---
 
 *Файл ведётся Project Documenter.*
