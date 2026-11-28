@@ -1,7 +1,7 @@
 # Глубокий аудит кодовой базы wireless-audio-21
 
 **Дата:** 23.11.2026  
-**Ветка:** `feature/esp32-idf-migration`  
+**Ветка:** `feature/esp-idf-6.1-migration`  
 **Платформа:** ESP-IDF v6.1, ESP32-S3  
 **Статус:** Окончательный отчёт
 

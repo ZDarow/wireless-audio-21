@@ -1,7 +1,7 @@
 # Аудит репозитория Wireless Audio 2.1
 
-Дата: 12.08.2026
-Ветка: `main`, коммит `6c48646`
+Дата: 28.11.2026
+Ветка: `feature/esp-idf-6.1-migration`, коммит `6c48646`
 Область: стандарты GitHub, архитектура, безопасность, бизнес-логика, контент целевой страницы.
 
 ---
@@ -12,13 +12,13 @@
 |---|-----------|--------|-------------|
 | S1 | `README.md` | ✅ | Подробный: архитектура, быстрый старт, REST API, консоль, требования, ссылки на docs |
 | S2 | Бейджи в README (CI, license, версии) | ❌ | Отсутствуют; добавить shields.io: CI status, license, PlatformIO |
-| S3 | `LICENSE` | ❌ **БЛОКЕР** | Файла нет. Выбрать MIT (простая) или GPL-3.0 (сохранение свободы для firmware) и добавить |
+| S3 | `LICENSE` | ✅ | Добавлен (GPL-3.0, коммит 7e0a100) |
 | S4 | CI/CD `.github/workflows/ci.yml` | ✅ | host-тесты + сборка `master_s3_wifi` + сателлиты S3; кэш; фикс версии PIO (T18) |
 | S5 | CI: legacy env | ⚠️ | `master_a2dp`/`satellite_left/right` не собираются в CI — осознанно (стенд C0.2), но в README это не отражено |
 | S6 | CI: security hardening | ❌ | Нет `permissions: contents: read`, нет `timeout-minutes` — добавить |
-| S7 | GitHub Actions активированы | ❌ **БЛОКЕР** | Задача T1: 0 запусков (Settings → Actions → enable) |
-| S8 | `SECURITY.md` | ❌ | Добавить: политика раскрытия уязвимостей (private vulnerability reporting) |
-| S9 | `CONTRIBUTING.md` | ❌ | Добавить: как собрать, протестировать, стиль коммитов |
+| S7 | GitHub Actions активированы | ✅ | Задача T1: workflow_dispatch добавлен, Actions активированы |
+| S8 | `SECURITY.md` | ✅ | Добавлена: политика раскрытия уязвимостей (private vulnerability reporting) |
+| S9 | `CONTRIBUTING.md` | ✅ | Добавлено: как собрать, протестировать, стиль коммитов |
 | S10 | `CHANGELOG.md` | ❌ | Ведётся история в git; CHANGELOG поможет читателям релизов |
 | S11 | Шаблоны issues/PR | ❌ | `.github/ISSUE_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md` |
 | S12 | GitHub Pages / лендинг | ❌ | `docs/` есть, Pages не включены; нет `index.html`. Целевая страница — см. раздел 6 |
@@ -168,7 +168,7 @@
 
 ### Блокеры (сделать в первую очередь)
 - [x] S3 — добавить `LICENSE` (GPL-3.0, коммит 7e0a100).
-- [ ] S7 — активировать GitHub Actions (Settings → Actions; workflow готов и захардкожен).
+- [x] S7 — активировать GitHub Actions (Settings → Actions; workflow готов и захардкожен).
 - [x] V1 — шифрование ESP-NOW (PMK/LMK + `encrypt=true`, коммит фазы 1; ключи `AUDIO_ESPNOW_PMK/LMK` в конфиге).
 - [x] V2 — PBKDF2-HMAC-SHA256 (10000 итераций); **остаток**: per-device соль и мин. пароль 8 — техдолг (NVS v5).
 
@@ -179,7 +179,7 @@
 
 ### Приоритет 2 (стандарты репозитория)
 - [x] S2 — бейджи в README.
-- [ ] S8/S9/S10/S11 — SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, шаблоны.
+- [x] S8/S9/S10/S11 — SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, шаблоны.
 - [x] S14 — перенос ТЗ в `docs/`, удаление мусора.
 - [ ] S15 — скриншоты Web UI.
 

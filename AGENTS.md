@@ -12,9 +12,8 @@
   ```
   Если make/sh недоступны — компилировать вручную:
   ```
-  g++ -std=c++17 -Wall -Wextra -O2 -I. -I../firmware/common/audio \
-      -I../firmware/common/transport -I../firmware/common/util \
-      -I../firmware/common/config audio_filter_test.cpp -o audio_filter_test_bin.exe -lm
+  g++ -std=c++17 -Wall -Wextra -O2 -I. -I../core/include/wa/dsp \
+      -I../core/include/wa/transport -I../core/include/wa/config audio_filter_test.cpp -o audio_filter_test_bin.exe -lm
   ```
 - **Сборка прошивки** (ESP-IDF v6.1, три проекта — мастер + два сателлита):
   ```
@@ -27,8 +26,10 @@
   2.0.17) — отладочный стенд (C0.2), в CI не собираются; оставлять рабочими.
   `master_a2dp` собирается: `pio run -e master_a2dp`.
   ESP32-S3 мастера и сателлитов перенесены на чистый IDF (см. раздел
-  «ESP-IDF миграция» ниже); `platformio.master.ini` и env `master_s3_wifi` /
-  `satellite_s3_left/right` удалены из platformio.ini.
+  «ESP-IDF миграция» ниже); env `master_s3_wifi`, `satellite_s3_left`,
+  `satellite_s3_right` присутствуют в `platformio.ini` и собираются через
+  `pio run -e <env>` (требуется PlatformIO, может отсутствовать на машине
+  разработчика — тогда код проверяется хост-тестами, сборка оставляется CI).
   PlatformIO может быть не установлен на машине разработчика — проверять код на
   хосте через host-тесты, сборку оставлять CI.
 - **Генерация конфига**:
@@ -39,8 +40,9 @@
 
 ## Архитектура (кратко)
 
-- Общий код — **header-only** в `firmware/common` (config/audio/transport/web/ui/util),
-  подключается через `build_flags -I` в `platformio.ini`.
+- Общий код — **header-only** в `core/include/wa/` (dsp, transport, config)
+  и `platform/include/wa/` (HAL интерфейсы), подключается через `build_flags -I`
+  в `platformio.ini`.
 - Роли (master/satellite) изолируются `build_src_filter` по env, не препроцессором.
 - **Целевая платформа — ESP32-S3** (мастер = сабвуфер). S3 не поддерживает A2DP,
   поэтому источник аудио — Wi-Fi UDP PCM со смартфона (`firmware/master_s3/`).
@@ -113,7 +115,7 @@
 - **Платформа**: ESP-IDF v6.1, уже установлена на `/home/mi/esp/esp-idf-v6.1/`
 - **Сборка**: `source /home/mi/esp/esp-idf-v6.1/export.sh && idf.py build` в каждом проекте
 - **Прошивка**: `idf.py -p /dev/ttyACM0 flash` (после `erase_flash` при смене прошивки)
-- **Ветка Git**: `feature/esp32-idf-migration` (запущена в origin)
+- **Ветка Git**: `feature/esp-idf-6.1-migration` (запущена в origin)
 - **Статус**: устройство стабильно 24+ сек без WDT перезагрузок (vs циклические ребуты на Arduino core)
 
 ### Компоненты ESP-IDF проекта (общие, в `firmware/master_s3_idf/components/`, подключаются через `EXTRA_COMPONENT_DIRS`)

@@ -98,6 +98,8 @@ def expand(values):
             init = ", ".join(f"0x{p}" for p in val.split(":"))
             out.append((key, "{" + init + "}"))
         elif key in STRING_KEYS:
+            if "<<" in val or ">>" in val:
+                raise ValueError(f"{key}: placeholder-значение недопустимо: {val}")
             escaped = val.replace("\\", "\\\\").replace('"', '\\"')
             out.append((key, '"' + escaped + '"'))
         else:

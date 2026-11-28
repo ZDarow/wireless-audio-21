@@ -1,6 +1,6 @@
 # Архитектура Wireless Audio 2.1
 
-> Версия документа: 1.2 (19.11.2026). Соответствует коду ветки `main`.
+> Версия документа: 1.2 (28.11.2026). Соответствует коду ветки `feature/esp-idf-6.1-migration`.
 
 ## 1. Обзор
 
@@ -112,7 +112,7 @@ HMAC вычисляется над заголовком + payload ключом `
 
 ## 4. Транспорт
 
-### ESP-NOW (`firmware/common/transport/espnow.h`)
+### ESP-NOW (`core/include/wa/transport/transport.hpp`)
 
 - Работает в STA-режиме, не требует подключения к точке доступа.
 - Мастер регистрирует пиров по MAC (`addPeer`), шлёт `sendTo` на каждый
@@ -120,7 +120,7 @@ HMAC вычисляется над заголовком + payload ключом `
 - Сателлит регистрирует RX-callback и фильтрует пакеты по каналу.
 - Пакет > 250 байт отклоняется (`ESP_ERR_INVALID_SIZE`).
 
-### UDP (`firmware/common/transport/udp_transport.h`)
+### UDP (`core/include/wa/transport/transport.hpp`)
 
 - Порт по умолчанию: **4210**.
 - **Discovery (спецификация §5.6)**: мастер шлёт broadcast-запрос
@@ -133,7 +133,7 @@ HMAC вычисляется над заголовком + payload ключом `
 - Сателлит отвечает на discovery-запросы автоматически (`handleDiscovery`),
   аудио обрабатывается только если пакет не discovery.
 
-## 5. DSP-конвейер (`firmware/common/audio/`)
+## 5. DSP-конвейер (`core/include/wa/dsp/`)
 
 | Модуль | Файл | Назначение |
 |---|---|---|
@@ -160,7 +160,7 @@ HMAC вычисляется над заголовком + payload ключом `
    (23 макроса). Подключается через `-DGENERATED_CONFIG_H`.
 2. `NodeConfig::defaultConfig()` — дефолты из макросов + `clamp()`.
 
-### NVS (`firmware/common/config/storage.h`)
+### NVS (`core/include/wa/config/node_config.hpp`)
 
 - Namespace: `audio21`, ключи: `config` (байты `NodeConfig`), `version`.
 - Версия `kVersion = 4`; при несовпадении версии или размера возвращаются
@@ -341,7 +341,7 @@ wireless-audio-21/
 - **Платформа**: ESP-IDF v6.1, `/home/mi/esp/esp-idf-v6.1/`
 - **Сборка**: `source /home/mi/esp/esp-idf-v6.1/export.sh && idf.py build`
 - **Прошивка**: `idf.py -p /dev/ttyACM0 flash`
-- **Ветка Git**: `feature/esp32-idf-migration`
+- **Ветка Git**: `feature/esp-idf-6.1-migration`
 - **Статус**: устройство стабильно 24+ сек без WDT перезагрузок
 
 ### Компоненты
