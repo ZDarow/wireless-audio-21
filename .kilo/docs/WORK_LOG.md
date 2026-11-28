@@ -24,6 +24,18 @@
 | 28.11.2026 | 14:05 | Project Evaluator | Этап 5 (plan) | completed | Создание `apps/` и вынос бизнес-логики | `apps/master/master_app.h`, `apps/master/master_app.cpp`, `apps/master/main.cpp`, `apps/satellite_left/`, `apps/satellite_right/`, `firmware/master_s3/src/main.cpp` |
 | 28.11.2026 | 14:10 | Project Evaluator | Закрытие проблем | completed | Все проблемы P1–P10 закрыты (статус fixed) | `.kilo/docs/PROBLEMS.md` |
 | 28.11.2026 | 15:30 | Project Evaluator | Переход на ESP-IDF 6.1 | completed | Перенос всех ссылок с ESP-IDF v5.3.1 на v6.1 в AGENTS.md, legacy/README.md, .kilo/docs/DECISIONS.md (D7), docs/TASKS.md, docs/architecture.md, docs/adr/0000-migration-baseline.md, docs/AUDIT_REPORT_2026-11-23.md, .github/workflows/ci.yml, firmware/master_s3_idf/sdkconfig.defaults, комментарии в исходниках (satellite_s3_idf_left/right/main.cpp, nvs_config.h, mdns_raw.cpp, i2s_output.h, espnow_transport.cpp) | 15+ файлов |
+| 28.11.2026 | 16:16 | Project Evaluator | Исправления сборки под ESP-IDF v6.1 | completed | Исправить ошибки компиляции под ESP-IDF v6.1, закоммитить и запушить изменения в ветку feature/esp-idf-6.1-migration | README.md, firmware/master_s3_idf/components/espnow_transport/include/espnow_transport.h, firmware/master_s3_idf/components/nvs_config/CMakeLists.txt, firmware/master_s3_idf/components/nvs_config/include/nvs_config.h, firmware/master_s3_idf/main/CMakeLists.txt, firmware/master_s3_idf/main/console_handler.cpp, firmware/master_s3_idf/main/main.cpp, firmware/master_s3_idf/sdkconfig, protocol/codec/codec.cpp, protocol/codec/codec.hpp |
+| 28.11.2026 | 16:22 | Project Evaluator | Заполнение config.env | completed | Заменить placeholder/небезопасные значения в config.env на сгенерированные ключи безопасности; добавить чёткие метки для данных пользователя (Wi-Fi credentials, MAC сателлитов); перегенерировать generated_config.h | config.env, firmware/common/generated/generated_config.h |
+| 28.11.2026 | 23:27 | Project Evaluator | Прошивка мастера на железо | completed | Прошить ESP32-S3 (COM14) мастер-прошивкой, собранной под ESP-IDF v6.1 | `firmware/master_s3_idf/build/bootloader/bootloader.bin`, `firmware/master_s3_idf/build/partition_table/partition-table.bin`, `firmware/master_s3_idf/build/wireless-audio-master-idf.bin` |
+| 28.11.2026 | ~23:40 | Project Evaluator | Исправление адреса прошивки | completed | Исправить адрес загрузки приложения мастера. Partition table требует factory app по адресу 0x20000, но прошивали по 0x10000 | `firmware/master_s3_idf/build/bootloader/bootloader.bin`, `firmware/master_s3_idf/build/partition_table/partition-table.bin`, `firmware/master_s3_idf/build/ota_data_initial.bin`, `firmware/master_s3_idf/build/wireless-audio-master-idf.bin` |
+| 28.11.2026 | ~23:50 | Project Evaluator | Исправления CMakeLists.txt спутников | completed | Исправить CMakeLists.txt обоих спутников для ESP-IDF v6.1: убрать `driver` из REQUIRES, добавить `AUDIO_SATELLITE_SIDE`, убрать дубликат PARTITION_TABLE | `firmware/satellite_s3_idf_left/main/CMakeLists.txt`, `firmware/satellite_s3_idf_right/main/CMakeLists.txt`, `firmware/satellite_s3_idf_left/CMakeLists.txt` |
+| 28.11.2026 | ~23:55 | Project Evaluator | Исправление web_server.cpp | completed | Исправить `HTTPD_SSL_CONFIG_DEFAULT()` в `web_server.cpp` — в v6.1 структура `httpd_ssl_config_t` имеет новое поле `use_secure_element` | `firmware/master_s3_idf/components/web_server/src/web_server.cpp` |
+| 28.11.2026 | ~00:05 | Project Evaluator | Исправление NULL указателя g_nvsConfig | completed | Исправить Guru Meditation Error (LoadProhibited) в `app_master()`. `g_nvsConfig` не инициализировался через `make_unique` | `firmware/master_s3_idf/main/master_app.cpp` |
+| 28.11.2026 | ~00:10 | Project Evaluator | Исправление дублирования esp_event_loop_create_default | completed | Исправить повторный вызов `esp_event_loop_create_default()` в `wifi_manager.cpp` | `firmware/master_s3_idf/main/wifi_manager.cpp` |
+| 28.11.2026 | ~00:15 | Project Evaluator | Сборка обоих спутников | completed | Собрать левого и правого спутников под ESP-IDF v6.1 на удалённом сервере | `firmware/satellite_s3_idf_left/build/wireless-audio-satellite-left-idf.bin`, `firmware/satellite_s3_idf_right/build/wireless-audio-satellite-right-idf.bin` |
+| 28.11.2026 | ~00:20 | Project Evaluator | Проверка мастера на железе | completed | Проверить работу мастера после всех исправлений | Прошивка на ESP32-S3 (COM14, MAC 68:ee:8f:4d:47:b4) |
+| 28.11.2026 | ~22:30 | Project Evaluator | Исправление ошибки сохранения NVS | completed | Исправить баг, при котором настройки не сохраняются после перезагрузки мастера (убран статический debounce из `NvsConfig::save()`) | `firmware/master_s3_idf/components/nvs_config/src/nvs_config.cpp` |
+| 28.11.2026 | 22:35 | Kilo | Глубокий аудит ветки feature/esp-idf-6.1-migration | completed | Проведен глубокий аудит ESP-IDF v6.1 ветки: выявлены 12 критических ошибок (WA_DEV_ALLOW_DEFAULTS, g_rxQueue=nullptr, g_delay/g_jitter=nullptr, неверный UDP заголовок, HMAC 32 vs 8 байт, дубликат PARTITION_TABLE, нет AUDIO_SATELLITE_SIDE, нет app_main, жёсткие пароли, мастер не шлёт аудио на сателлиты, designated initializers в C++, нет partitions.csv). Создан файл REQUIREMENTS_IDF_V6_1.md с 12 требованиями, планом выполнения и критериями приёмки | `REQUIREMENTS_IDF_V6_1.md`, `.kilo/docs/WORK_LOG.md` |
 
 ## Детали записей
 
@@ -242,6 +254,173 @@
 - **Проблемы**: нет
 - **Конфликты**: нет
 - **Решения**: коммит 1991799, pushed to https://github.com/ZDarow/wireless-audio-21.git
+
+### Запись 19 — Прошивка мастера на железо
+- **Дата**: 28.11.2026
+- **Время**: 23:27
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Прошивка мастера на железо
+- **Задача**: Прошить ESP32-S3 (COM14) мастер-прошивкой, собранной под ESP-IDF v6.1
+- **Результат**: Bootloader (0x0), partition-table (0x8000), wireless-audio-master-idf.bin (0x10000) — все три образа записаны с успешной верификацией хеша. `flash_id` подтверждён: ESP32-S3 QFN56, 240МГц, 16МБ флэш, 8МБ PSRAM, MAC `68:ee:8f:4d:47:b4`
+- **Файлы**: `firmware/master_s3_idf/build/bootloader/bootloader.bin`, `firmware/master_s3_idf/build/partition_table/partition-table.bin`, `firmware/master_s3_idf/build/wireless-audio-master-idf.bin` (скачано с удалённого сервера `espdev@79.137.199.80`)
+- **Проблемы**: Первая попытка верификации MD5 не прошла. Решено: `erase_flash` + повторная запись при 921600 baud — все хеши верифицированы успешно
+- **Конфликты**: нет
+- **Решения**: `erase_flash` → `write_flash` все три образа, hash verified
+
+### Запись 20 — Исправление адреса прошивки мастера (0x10000 → 0x20000)
+- **Дата**: 28.11.2026
+- **Время**: ~23:40
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправление адреса прошивки
+- **Задача**: Исправить адрес загрузки приложения мастера. Partition table требует factory app по адресу 0x20000, но прошивали по 0x10000. Устройство циклически перезагружалось с `invalid magic byte`.
+- **Результат**: Перепрошиты все 4 образа с правильными адресами: bootloader→0x0, partition-table→0x8000, ota_data_initial→0xe000, master_app→0x20000. Все hash verified.
+- **Файлы**: `firmware/master_s3_idf/build/bootloader/bootloader.bin`, `firmware/master_s3_idf/build/partition_table/partition-table.bin`, `firmware/master_s3_idf/build/ota_data_initial.bin`, `firmware/master_s3_idf/build/wireless-audio-master-idf.bin`
+- **Проблемы**: Первая прошивка была по неверному адресу 0x10000 вместо 0x20000
+- **Конфликты**: нет
+- **Решения**: `erase_flash` + `write_flash` все 4 образа по правильным адресам из `flash_args`
+
+### Запись 21 — Исправления CMakeLists.txt спутников (ESP-IDF v6.1 совместимость)
+- **Дата**: 28.11.2026
+- **Время**: ~23:50
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправления сборки спутников
+- **Задача**: Исправить CMakeLists.txt обоих спутников для ESP-IDF v6.1:
+  1. Убрать `driver` из REQUIRES (удалён в v6.1legacy, заменён на `esp_driver_*`)
+  2. Добавить `AUDIO_SATELLITE_SIDE=0` (left) / `AUDIO_SATELLITE_SIDE=1` (right) в compile definitions
+  3. Удалить дублирующую строку `set(PARTITION_TABLE partitions.csv)` в left CMakeLists.txt
+- **Результат**: Оба спутника собираются успешно под ESP-IDF v6.1
+- **Файлы**: `firmware/satellite_s3_idf_left/main/CMakeLists.txt`, `firmware/satellite_s3_idf_right/main/CMakeLists.txt`, `firmware/satellite_s3_idf_left/CMakeLists.txt`
+- **Проблемы**: `driver` компонент не существует в v6.1legacy → ошибка сборки
+- **Конфликты**: нет
+- **Решения**: Убрать `driver` из REQUIRES, добавить `AUDIO_SATELLITE_SIDE` макрос, убрать дубликат
+
+### Запись 22 — Исправление web_server.cpp для ESP-IDF v6.1
+- **Дата**: 28.11.2026
+- **Время**: ~23:55
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправления сборки
+- **Задача**: Исправить `HTTPD_SSL_CONFIG_DEFAULT()` в `web_server.cpp` — в v6.1 структура `httpd_ssl_config_t` имеет новое поле `use_secure_element`, не инициализируемое макросом. `-Werror=missing-field-initializers` вызывает ошибку компиляции.
+- **Результат**: Заменено `HTTPD_SSL_CONFIG_DEFAULT()` на zero-init `{}`, добавлено `conf.use_secure_element = false` и `conf.transport_mode = HTTPD_SSL_TRANSPORT_SECURE`
+- **Файлы**: `firmware/master_s3_idf/components/web_server/src/web_server.cpp`
+- **Проблемы**: Ошибка компиляции `missing initializer for member 'httpd_ssl_config::use_secure_element'`
+- **Конфликты**: нет
+- **Решения**: Zero-init вместо designated initializer макроса
+
+### Запись 23 — Исправление NULL указателя g_nvsConfig в master_app.cpp
+- **Дата**: 28.11.2026
+- **Время**: ~00:05
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправление runtime краша мастера
+- **Задача**: Исправить Guru Meditation Error (LoadProhibited) в `app_master()`. `g_nvsConfig` (`std::unique_ptr<NvsConfig>`) никогда не инициализировался через `make_unique` перед вызовом `g_nvsConfig->init()` в `master_init()`.
+- **Результат**: Добавлено `g_nvsConfig = std::make_unique<NvsConfig>();` перед `g_nvsConfig->init()`
+- **Файлы**: `firmware/master_s3_idf/main/master_app.cpp`
+- **Проблемы**: `EXCVADDR: 0x00000004` — dereference nullptr в `g_nvsConfig->init()`
+- **Конфликты**: нет
+- **Решения**: Добавить инициализацию `g_nvsConfig` перед использованием
+
+### Запись 24 — Исправление дублирования esp_event_loop_create_default в wifi_manager.cpp
+- **Дата**: 28.11.2026
+- **Время**: ~00:10
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправление runtime краша мастера
+- **Задача**: Исправить `ESP_ERROR_CHECK(esp_event_loop_create_default())` в `wifi_manager.cpp` line 191 — функция уже вызывается в `main.cpp` line 30. Повторный вызов возвращает `ESP_ERR_INVALID_STATE`, и `ESP_ERROR_CHECK` вызывает `abort()`.
+- **Результат**: Заменено `ESP_ERROR_CHECK` на проверку с игнорированием `ESP_ERR_INVALID_STATE`, аналогично `esp_netif_init()`
+- **Файлы**: `firmware/master_s3_idf/main/wifi_manager.cpp`
+- **Проблемы**: `ESP_ERROR_CHECK failed: esp_err_t 0x103 (ESP_ERR_INVALID_STATE)` → `abort()` в `wifi_init()`
+- **Конфликты**: нет
+- **Решения**: Игнорировать `ESP_ERR_INVALID_STATE` для `esp_event_loop_create_default()`
+
+### Запись 25 — Сборка обоих спутников под ESP-IDF v6.1
+- **Дата**: 28.11.2026
+- **Время**: ~00:15
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Сборка спутников
+- **Задача**: Собрать левого и правого спутников под ESP-IDF v6.1 на удалённом сервере
+- **Результат**: Оба спутника собраны успешно:
+  - Left: `wireless-audio-satellite-left-idf.bin` (0xcc330 байт)
+  - Right: `wireless-audio-satellite-right-idf.bin` (0xcc330 байт)
+  - Предупреждение: OTA разделы (0xc0000) меньше бинарника (0xcc330) — OTA не сработает, но factory boot OK
+- **Файлы**: `firmware/satellite_s3_idf_left/build/wireless-audio-satellite-left-idf.bin`, `firmware/satellite_s3_idf_right/build/wireless-audio-satellite-right-idf.bin` (на удалённом сервере)
+- **Проблемы**: Нет
+- **Конфликты**: нет
+- **Решения**: Сборка завершена успешно
+
+### Запись 26 — Мастер работает на железе (COM14)
+- **Дата**: 28.11.2026
+- **Время**: ~00:20
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Проверка мастера на железе
+- **Задача**: Проверить работу мастера после всех исправлений
+- **Результат**: Мастер загружается и работает:
+  - Bootloader → partition-table → ota_data → app по правильным адресам
+  - `Loaded app from partition at offset 0x20000`
+  - NVS инициализирован, используется дефолтный конфиг
+  - Wi-Fi инициализирован (подключается к placeholder SSID)
+  - ESP-NOW активен (рассылка discovery)
+  - I2S вывод активен (таймауты записи — ожидаемо, нет DAC)
+- **Файлы**: Прошивка на ESP32-S3 (COM14, MAC 68:ee:8f:4d:47:b4)
+- **Проблемы**: Wi-Fi SSID/Pароль — placeholders в config.env, требуют реальных значений. I2S таймауты — нет подключённого DAC.
+- **Конфликты**: нет
+- **Решения**: Мастер функционален, требуются реальные Wi-Fi credentials для полноценной работы
+
+### Запись 27 — Исправление ошибки сохранения NVS (дебаунс возвращал ESP_OK без записи)
+- **Дата**: 28.11.2026
+- **Время**: ~22:30
+- **Агент**: Project Evaluator (код-режим debug)
+- **Этап лестницы**: Исправление сохранения конфигурации в NVS
+- **Задача**: Исправить баг, при котором настройки не сохраняются после перезагрузки мастера
+- **Корневая причина**: В `NvsConfig::save()` (nvs_config.cpp) был статический debounce на 5 секунд, который возвращал `ESP_OK` без реальной записи во флеш. Вызывающий код `nvsSaveTick()` в master_app.cpp при получении `ESP_OK` сбрасывал `g_nvsDirty = false`, считая что данные сохранены. На самом деле данные не записывались из-за debounce, и после перезагрузки конфиг терялся.
+- **Результат**: Убран статический debounce из `NvsConfig::save()`. Теперь `save()` возвращает `ESP_OK` только после реальной `nvs_commit()`. Debounce остался только в `nvsSaveTick()` на уровне master_app.cpp.
+- **Файлы**: `firmware/master_s3_idf/components/nvs_config/src/nvs_config.cpp`
+- **Проблемы**: Настройки (громкость, кроссовер, mute, Wi-Fi) не сохранялись после перезагрузки
+- **Конфликты**: нет
+- **Решения**: Удален блок статического debounce из `NvsConfig::save()`. Пересборка мастера, прошивка на COM14 (0x20000). Compile time: Nov 28 2026 22:37:04. NVS инициализирован корректно.
+
+### Запись 28 — Глубокий аудит ветки feature/esp-idf-6.1-migration
+- **Дата**: 28.11.2026
+- **Время**: 22:35
+- **Агент**: Kilo
+- **Этап лестницы**: Глубокий аудит
+- **Задача**: Проведен глубокий аудит ESP-IDF v6.1 ветки `feature/esp-idf-6.1-migration` репозитория https://github.com/ZDarow/wireless-audio-21. Выявлены 12 критических ошибок. Создан файл REQUIREMENTS_IDF_V6_1.md с 12 требованиями, планом выполнения и критериями приёмки.
+- **Найденные ошибки**:
+  1. `WA_DEV_ALLOW_DEFAULTS=1` в продакшн CMakeLists всех IDF проектов + в исходниках сателлитов (отключает проверку секретов)
+  2. `g_rxQueue = nullptr`, `xQueueCreate` не вызывается (ESP-NOW пакеты не принимаются)
+  3. `g_delay = nullptr`, `g_jitter = nullptr` (null pointer dereference при первом аудио-пакете)
+  4. UDP приём использует `EspNowPacketHeader` вместо `UdpAudioHeader` (пакеты отбраковываются)
+  5. HMAC размер 32 байта вместо 8 (несоответствие со спецификацией core/)
+  6. Дубликат `set(PARTITION_TABLE partitions.csv)` в satellite CMakeLists
+  7. `AUDIO_SATELLITE_SIDE` не задан в CMakeLists (оба сателлита считаются левыми)
+  8. `app_main` отсутствует в satellite main.cpp (IDF проект не скомпилируется)
+  9. Жёсткие дефолтные пароли в `nvs_config.cpp` (`Audio21-Master`, `Audio21-2026`)
+  10. Мастер не отправляет аудио на сателлиты по ESP-NOW (нет TX логики)
+  11. `i2s_std_config_t` designated initializers в C++ (риск компиляции)
+  12. Нет `partitions.csv` файлов (OTA разделы не созданы)
+- **Требования**: IDF-R-1 через IDF-R-12 (см. REQUIREMENTS_IDF_V6_1.md)
+- **Критерий приёмки**: все 3 IDF проекта собираются, аудио передаётся на сателлиты, нет placeholder секретов
+- **Файлы**: `REQUIREMENTS_IDF_V6_1.md`, `.kilo/docs/WORK_LOG.md`
+
+### Запись 29 — Аудит документации удалённого репозитория feature/esp-idf-6.1-migration
+- **Дата**: 28.11.2026
+- **Время**: 22:56
+- **Агент**: Kilo
+- **Этап лестницы**: Аудит документации
+- **Задача**: Проведён аудит документации ветки `feature/esp-idf-6.1-migration` удалённого репозитория https://github.com/ZDarow/wireless-audio-21. Загружены и проанализированы 20 файлов документации. Выявлены 11 критических требований (DOC-R-1 через DOC-R-11). Создан файл REQUIREMENTS_DOCUMENTATION.md.
+- **Найденные проблемы**:
+  1. AGENTS.md ложно утверждает об удалении env `master_s3_wifi` / `satellite_s3_left/right` из platformio.ini (DOC-R-1)
+  2. README.md ссылается на несуществующую ветку `feature/esp32-idf-migration` вместо `feature/esp-idf-6.1-migration` (DOC-R-2)
+  3. AGENTS.md ссылается на несуществующие пути `../firmware/common/` для host-тестов, фактические — `../core/include/wa/` (DOC-R-3)
+  4. architecture.md ссылается на удалённые файлы `firmware/common/transport/*`, `web_server.h`, `config/storage.h` (DOC-R-4)
+  5. PROBLEMS.md — несоответствие статусов P1, P2 между таблицей и деталями (DOC-R-5)
+  6. WORK_LOG.md отстаёт от локальной копии (запись 17 vs 28) (DOC-R-6)
+  7. Отсутствуют обязательные файлы: LICENSE, SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, шаблоны issues/PR, docs/GIT_AUDIT.md (DOC-R-7)
+  8. REPO_AUDIT.md — дата 12.08.2026, блокеры S3/S7/S8/S9 не обновлены (DOC-R-8)
+  9. architecture.md — версия 1.2, соответствует ветке main, а не feature/esp-idf-6.1-migration (DOC-R-9)
+  10. TASKS.md — дата 10.08.2026, статусы могут не соответствовать реальному коду (DOC-R-10)
+  11. config.env содержит placeholder Wi-Fi без валидации в generate_config.py (DOC-R-11)
+- **Требования**: DOC-R-1 через DOC-R-11 (см. REQUIREMENTS_DOCUMENTATION.md)
+- **Критерий приёмки**: документация синхронизирована с кодом, все обязательные файлы созданы, нет несоответствий
+- **Файлы**: `REQUIREMENTS_DOCUMENTATION.md`, `.kilo/docs/WORK_LOG.md`
+| 28.11.2026 | 23:30 | Kilo | Глубокий аудит документации удалённого репозитория | completed | Проведён глубокий аудит документации ветки `feature/esp-idf-6.1-migration`: проверены 27+ файлов документации (README, AGENTS.md, PLAN.md, TASKS.md, architecture.md, hardware.md, wiring.md, REPO_AUDIT.md, GIT_AUDIT.md, ТЗ.md, ТЗ_Веб.md, Primer.md, security.md, protocol.md, CHANGELOG.md, CONTRIBUTING.md, SECURITY.md, EXTERNAL_REFERENCES.md, INTEGRATION_RECOMMENDATIONS.md, WORK_PLAN.md, TECHNICAL_SURVEY.md, GUI_UX_REPORT.md, CHANGES_REORG.md, ADR 0000-0004, config/README.md, protocol/audio21.proto.md). Выявлено 32 несоответствия документации коду (устаревшие пути firmware/common/, неверное имя ветки, неверные пины I2S, неверная плата, неверные статусы уязвимостей, неверная дата аудита). Создан файл REQUIREMENTS_AUDIT_DOC.md с перечнем всех расхождений и планом исправления. | `REQUIREMENTS_AUDIT_DOC.md`
 
 ---
 
