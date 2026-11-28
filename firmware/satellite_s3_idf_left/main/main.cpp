@@ -158,11 +158,11 @@ static void udpReceiveTick() {
     struct sockaddr_in src;
     socklen_t srcLen = sizeof(src);
     int n = recvfrom(g_udpSock, buf, sizeof(buf), 0, (struct sockaddr*)&src, &srcLen);
-    if (n > 0 && n >= (int)sizeof(AudioPacketHeader)) {
-        AudioPacketHeader hdr;
-        memcpy(&hdr, buf, sizeof(AudioPacketHeader));
-        const int16_t* payload = (const int16_t*)(buf + sizeof(AudioPacketHeader));
-        size_t nSamples = (n - sizeof(AudioPacketHeader)) / sizeof(int16_t);
+    if (n > 0 && n >= (int)sizeof(audio21::EspNowPacketHeader)) {
+        audio21::EspNowPacketHeader hdr;
+        memcpy(&hdr, buf, sizeof(audio21::EspNowPacketHeader));
+        const int16_t* payload = (const int16_t*)(buf + sizeof(audio21::EspNowPacketHeader));
+        size_t nSamples = (n - sizeof(audio21::EspNowPacketHeader)) / sizeof(int16_t);
 
         // Проверяем канал.
         uint8_t channel = (hdr.magic == kMagicAudioL) ? 0x01 : 0x02;
@@ -193,16 +193,16 @@ static void onEspNowPacket(const uint8_t* srcMac, const uint8_t* data, size_t le
 }
 
 // ---------------------------------------------------------------------------
-// Обработка пакета (из loop, не из ISR). Формат: AudioPacketHeader (espnow_transport.h)
+// Обработка пакета (из loop, не из ISR). Формат: audio21::EspNowPacketHeader (espnow_transport.h)
 // + payload int16 PCM.
 // ---------------------------------------------------------------------------
 static void onPacketProcess(const uint8_t* srcMac, const uint8_t* data, size_t size) {
-    if (size < sizeof(AudioPacketHeader)) return;
+    if (size < sizeof(audio21::EspNowPacketHeader)) return;
 
-    AudioPacketHeader hdr;
-    memcpy(&hdr, data, sizeof(AudioPacketHeader));
-    const uint8_t* payload = data + sizeof(AudioPacketHeader);
-    size_t payloadSize = size - sizeof(AudioPacketHeader);
+    audio21::EspNowPacketHeader hdr;
+    memcpy(&hdr, data, sizeof(audio21::EspNowPacketHeader));
+    const uint8_t* payload = data + sizeof(audio21::EspNowPacketHeader);
+    size_t payloadSize = size - sizeof(audio21::EspNowPacketHeader);
 
     // Discovery-запрос мастера (kMagicDiscovery, broadcast) → запоминаем MAC, отвечаем unicast.
     if (hdr.magic == kMagicDiscovery) {
@@ -253,7 +253,7 @@ static void onPacketProcess(const uint8_t* srcMac, const uint8_t* data, size_t s
 // ---------------------------------------------------------------------------
 static void sendHeartbeat() {
     uint8_t buf[16];
-    AudioPacketHeader hdr = {};
+    audio21::EspNowPacketHeader hdr = {};
     hdr.magic = kMagicDiscovery;
     hdr.sequence = 0;
     hdr.timestampMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
@@ -261,9 +261,9 @@ static void sendHeartbeat() {
 
     esp_err_t err;
     if (g_hasMasterMac) {
-        err = g_espnow.sendUnicast(g_masterMac.bytes, buf, sizeof(AudioPacketHeader));
+        err = g_espnow.sendUnicast(g_masterMac.bytes, buf, sizeof(audio21::EspNowPacketHeader));
     } else {
-        err = g_espnow.sendBroadcast(buf, sizeof(AudioPacketHeader));
+        err = g_espnow.sendBroadcast(buf, sizeof(audio21::EspNowPacketHeader));
     }
     if (err == ESP_OK) {
         g_heartbeatsSent++;
@@ -404,6 +404,9 @@ extern "C" void app_main(void) {
         .parity = UART_PARITY_DISABLE,
         .stop_bits = UART_STOP_BITS_1,
         .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+        .rx_flow_ctrl_thresh = 0,
+        .rx_glitch_filt_thresh = 0,
+        .flags = {},
     };
     uart_param_config(UART_NUM_0, &uartCfg);
     uart_set_pin(UART_NUM_0, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
