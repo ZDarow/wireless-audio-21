@@ -6,6 +6,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <fcntl.h>
+
+#define WA_DEV_ALLOW_DEFAULTS 1
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
