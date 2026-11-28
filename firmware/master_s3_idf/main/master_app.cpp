@@ -70,10 +70,6 @@ using audio21::platform::IWeb;
 
 using namespace audio21;
 
-// Внешние функции CSRF токена из web_server.cpp
-extern const char* web_server_get_csrf_token(void);
-extern bool web_server_validate_csrf_token(const char* token);
-
 static const char *TAG = "master";
 
 static constexpr uint32_t kSampleRate = 48000;
