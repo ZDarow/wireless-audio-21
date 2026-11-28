@@ -37,7 +37,6 @@ esp_err_t ota_update_start(const char *url)
 
     esp_https_ota_config_t ota_config = {};
     ota_config.http_config = &http_config;
-    ota_config.partition = NULL;
 
     esp_err_t ret = esp_https_ota(&ota_config);
     if (ret == ESP_OK) {
