@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
+# Профиль платы для генерации board_config.h ( boards/master_s3.json )
+set(BOARD_PROFILE ../../boards/master_s3.json)
+
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(wireless-audio-master-idf)
 

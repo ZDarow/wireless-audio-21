@@ -23,6 +23,8 @@
 #include "mbedtls/md.h"
 
 // platform-интерфейсы (уже переданы из main.cpp)
+using audio21::platform::WaErr;
+using audio21::platform::IWeb;
 
 // DSP модули (из core/)
 #include "wa/dsp/pcm_pipeline.hpp"
@@ -39,7 +41,12 @@
 #include "espnow_transport.h"
 #include "i2s_output.h"
 #include "udp_audio.h"
-#include "web_server.h"
+#include "web_server.h"  // audio21::WebServer class
+
+// WebServerCallbacks берётся из wa/platform/i_web.hpp (через master_app.h),
+// а не из web_server.h (плоская audio21::WebServerCallbacks — не используется).
+// Это важно: оба определения WebServerCallbacks существуют в разных namespace.
+
 
 // Этап 4: NVS конфигурация
 #include "console_handler.h"
@@ -401,7 +408,7 @@ static esp_err_t logoutCallback(const char* token) {
     for (size_t i = 0; i < kMaxSessions; i++) {
         if (g_sessions[i].active && strcmp(g_sessions[i].token, token) == 0) {
             g_sessions[i].active = false;
-            return ESP_OK;
+            return WaErr::Ok;
         }
     }
     return ESP_FAIL;
@@ -467,9 +474,9 @@ static esp_err_t otaUpdateFileCallback(const uint8_t* data, size_t size,
         mbedtls_md_context_t ctx;
         mbedtls_md_init(&ctx);
         mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
-        mbedtls_md_hmac_starts(&ctx, hmacKey, keyLen);
-        mbedtls_md_hmac_update(&ctx, data, size);
-        mbedtls_md_hmac_finish(&ctx, computed);
+        mbedtls_md_starts(&ctx, hmacKey, keyLen);
+        mbedtls_md_update(&ctx, data, size);
+        mbedtls_md_finish(&ctx, computed);
         mbedtls_md_free(&ctx);
         int diff = 0;
         for (size_t i = 0; i < 32; i++) diff |= computed[i] ^ signature[i];
@@ -684,46 +691,46 @@ static void wifi_scan_and_log(void) {
     }
 }
 
-static const WebServerCallbacks g_webCallbacks = {
+static const audio21::platform::WebServerCallbacks g_webCallbacks = {
     .audio = {
         .getStatus = [](char* buf, size_t bufSize) -> int {
             return snprintf(buf, bufSize, "{\"volume\":%d,\"crossover\":%d,\"mute\":%s}",
                             g_volumePercent, g_crossoverHz, g_cfg.mute ? "true" : "false");
         },
-        .setVolume = [](int volume) -> esp_err_t {
+        .setVolume = [](int volume) -> WaErr {
             g_volumePercent = volume;
             g_pipeline.setVolume(volume);
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getVolume = []() -> int { return g_volumePercent; },
-        .setMute = [](bool mute) -> esp_err_t {
+        .setMute = [](bool mute) -> WaErr {
             g_cfg.mute = mute;
             g_pipeline.setMute(mute);
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getMute = []() -> bool { return g_cfg.mute; },
-        .setTone = [](float bass, float treble) -> esp_err_t {
+        .setTone = [](float bass, float treble) -> WaErr {
             g_pipeline.setTone(bass, treble);
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getTone = [](float* bass, float* treble) {
             *bass = 0.0f; *treble = 0.0f;
         },
-        .setChannelVolumes = [](int left, int right, int sub) -> esp_err_t {
+        .setChannelVolumes = [](int left, int right, int sub) -> WaErr {
             g_pipeline.setChannelVolumes(left, right, sub);
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getChannelVolumes = [](int* left, int* right, int* sub) {
             *left = g_cfg.leftVolume; *right = g_cfg.rightVolume; *sub = g_cfg.subVolume;
         },
-        .setCrossoverHz = [](int hz) -> esp_err_t {
+        .setCrossoverHz = [](int hz) -> WaErr {
             g_crossoverHz = hz;
             g_pipeline.setCrossoverHz(hz);
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getCrossoverHz = []() -> int { return g_crossoverHz; },
-        .setDelay = [](const char* channel, int delayMs) -> esp_err_t {
-            return ESP_OK;
+        .setDelay = [](const char* channel, int delayMs) -> WaErr {
+            return WaErr::Ok;
         },
         .getDelay = [](const char* channel) -> int { return 0; },
     },
@@ -732,18 +739,18 @@ static const WebServerCallbacks g_webCallbacks = {
             wifi_scan_and_log();
             return snprintf(buf, bufSize, "{\"ok\":true}");
         },
-        .wifiSetMode = [](int mode) -> esp_err_t { return ESP_OK; },
-        .wifiSetApPassword = [](const char* pwd) -> esp_err_t { return ESP_OK; },
-        .setHostname = [](const char* hostname) -> esp_err_t {
+        .wifiSetMode = [](int mode) -> WaErr { return WaErr::Ok; },
+        .wifiSetApPassword = [](const char* pwd) -> WaErr { return WaErr::Ok; },
+        .setHostname = [](const char* hostname) -> WaErr {
             strncpy(g_cfg.hostname, hostname, sizeof(g_cfg.hostname) - 1);
             g_cfg.hostname[sizeof(g_cfg.hostname) - 1] = '\0';
-            return ESP_OK;
+            return WaErr::Ok;
         },
         .getWifiConfig = [](char* buf, size_t bufSize) -> int {
             return snprintf(buf, bufSize, "{\"mode\":%d,\"ssid\":\"%s\"}",
                             (int)g_cfg.wifiMode, g_cfg.wifiSsid);
         },
-        .setWifiConfig = [](const char* json) -> esp_err_t { return ESP_OK; },
+        .setWifiConfig = [](const char* json) -> WaErr { return WaErr::Ok; },
     },
     .network = {
         .netInternetStatus = netInternetStatusCallback,
@@ -826,7 +833,9 @@ void master_init(audio21::platform::ITime* time,
     g_delayRight = std::make_unique<DelayLine>(200, kSampleRate, delayRightBufPsram);
     g_jitter = std::make_unique<JitterBuffer>(
         (kJitterTargetMs * kSampleRate) / 1000,
-        jitterBufPsram ? (audio21::JitterBuffer::AllocFn)heap_caps_malloc : nullptr);
+        jitterBufPsram ? [](size_t samples) -> int16_t* {
+            return static_cast<int16_t*>(heap_caps_malloc(samples, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        } : nullptr);
 
     ESP_LOGI(TAG, "Wireless Audio 2.1 Master (ESP-IDF) starting...");
     ESP_LOGI(TAG, "Chip: ESP32-S3, FreeRTOS heap: %" PRIu32 " bytes", esp_get_free_heap_size());
