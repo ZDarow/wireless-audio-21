@@ -46,7 +46,7 @@ extern uint32_t g_nvsLastChangeMs;
 extern int g_volumePercent;
 extern int g_crossoverHz;
 extern uint32_t g_txPacketId;
-extern uint32_t g_txCount;
+extern std::atomic<uint32_t> g_txCount;
 extern uint32_t g_txPackets;
 
 extern std::atomic<bool> g_sta_connecting;

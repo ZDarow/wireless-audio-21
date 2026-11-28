@@ -83,46 +83,46 @@ static constexpr uint16_t kUdpAudioPort = 5004;
 
 static constexpr size_t kBatchSamples = 117;
 
-// Глобальное состояние (аналогично globals.h, но локально для этого файла)
-static std::unique_ptr<DelayLine> g_delaySub;
-static std::unique_ptr<DelayLine> g_delayLeft;
-static std::unique_ptr<DelayLine> g_delayRight;
-static std::unique_ptr<JitterBuffer> g_jitter;
-static PcmPipeline g_pipeline;
+// Глобальное состояние (единый источник истины, см. globals.h)
+std::unique_ptr<DelayLine> g_delaySub;
+std::unique_ptr<DelayLine> g_delayLeft;
+std::unique_ptr<DelayLine> g_delayRight;
+std::unique_ptr<JitterBuffer> g_jitter;
+PcmPipeline g_pipeline;
 
 static int16_t g_txLeft[kBatchSamples];
 static int16_t g_txRight[kBatchSamples];
-static std::atomic<size_t> g_txCount{0};
+static std::atomic<uint32_t> g_txCount{0};
 static uint32_t g_txPacketId = 0;
 static uint32_t g_txPackets = 0;
 
-static std::unique_ptr<EspNowTransport> g_espnow;
-static std::unique_ptr<I2sOutput> g_i2sOut;
-static std::unique_ptr<UdpAudio> g_udpAudio;
-static std::unique_ptr<WebServer> g_webServer;
+std::unique_ptr<EspNowTransport> g_espnow;
+std::unique_ptr<I2sOutput> g_i2sOut;
+std::unique_ptr<UdpAudio> g_udpAudio;
+std::unique_ptr<WebServer> g_webServer;
 
-static std::unique_ptr<NvsConfig> g_nvsConfig;
-static NodeConfig g_cfg;
+std::unique_ptr<NvsConfig> g_nvsConfig;
+NodeConfig g_cfg;
 
-static bool g_i2sOn = false;
-static int g_volumePercent = 100;
-static int g_crossoverHz = 90;
-static char g_staIpAddr[16] = "";
-static uint8_t g_wifi_channel = 6;
-static bool g_wifi_inited;
-static std::atomic<bool> g_wifi_reconfiguring{false};
-static bool g_nvsDirty = false;
-static bool g_nvsCritical = false;
-static uint32_t g_nvsLastChangeMs = 0;
+bool g_i2sOn = false;
+int g_volumePercent = 100;
+int g_crossoverHz = 90;
+char g_staIpAddr[16] = "";
+uint8_t g_wifi_channel = 6;
+bool g_wifi_inited;
+std::atomic<bool> g_wifi_reconfiguring{false};
+bool g_nvsDirty = false;
+bool g_nvsCritical = false;
+uint32_t g_nvsLastChangeMs = 0;
 static constexpr uint32_t kNvsSaveDebounceMs = 500;
-static uint32_t g_sta_connect_start_ms = 0;
-static bool g_sta_connecting = false;
+uint32_t g_sta_connect_start_ms = 0;
+std::atomic<bool> g_sta_connecting{false};
 static constexpr uint32_t kStaConnectTimeoutMs = 30000;
 
-static bool g_leftOnline = false;
-static bool g_rightOnline = false;
-static uint32_t g_lastLeftSeenMs = 0;
-static uint32_t g_lastRightSeenMs = 0;
+bool g_leftOnline = false;
+bool g_rightOnline = false;
+uint32_t g_lastLeftSeenMs = 0;
+uint32_t g_lastRightSeenMs = 0;
 static std::atomic<uint32_t> g_heartbeatsRx{0};
 static std::atomic<uint32_t> g_heartbeatsTx{0};
 static uint16_t g_lastLeftSeq = 0;
@@ -133,7 +133,10 @@ static uint32_t g_lastDiscoveryMs = 0;
 static constexpr uint32_t kSatelliteTimeoutLocalMs = 6000;
 static constexpr uint32_t kDiscoveryIntervalMs = 3000;
 
-static char g_adminSalt[33] = {0};
+char g_adminSalt[33] = {0};
+char g_adminUsername[32] = {0};
+char g_adminPasswordHash[65] = {0};
+bool g_adminSetupDone = false;
 
 static void initAdminSalt() {
     if (g_adminSalt[0] != '\0') return;
