@@ -24,7 +24,7 @@ public:
         addr.sin_family = AF_INET;
         addr.sin_addr.s_addr = htonl(INADDR_ANY);
         addr.sin_port = htons(port);
-        return bind(m_sock, (sockaddr*)&addr, sizeof(addr)) == 0;
+        return ::bind(m_sock, (sockaddr*)&addr, sizeof(addr)) == 0;
     }
 
     bool send(const UdpAddr& dst, const uint8_t* data, size_t len) override {
@@ -61,7 +61,7 @@ public:
 
     void close() override {
         if (m_sock >= 0) {
-            close(m_sock);
+            ::close(m_sock);
             m_sock = -1;
         }
     }
