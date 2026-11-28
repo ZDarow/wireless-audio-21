@@ -219,6 +219,18 @@
 - **Конфликты**: нет
 - **Решения**: D7 обновлён (ESP-IDF v6.1)
 
+### Запись 17 — Исправления сборки под ESP-IDF v6.1
+- **Дата**: 28.11.2026
+- **Время**: 16:16
+- **Агент**: Project Evaluator
+- **Этап лестницы**: Исправления сборки под ESP-IDF v6.1
+- **Задача**: Исправить ошибки компиляции под ESP-IDF v6.1, закоммитить и запушить изменения в ветку feature/esp-idf-6.1-migration
+- **Результат**: Коммит cf9893a запушен в origin. Исправления: AudioPacketHeader → EspNowPacketHeader (конфликт с core/include/wa/transport/audio_packet.hpp); main_init без .get(); пути platform/idf/ → idf/; nvs_config.h включает wa/config/node_config.hpp; nvs_config/CMakeLists.txt + core/include; main/CMakeLists.txt убрано conflicting firmware/common, добавлено core/include; sdkconfig перегенерирован под v6.1. Все три прошивки собираются успешно (master 58.6с, satellite left 133.9с, satellite right 133.2с).
+- **Файлы**: README.md, firmware/master_s3_idf/components/espnow_transport/include/espnow_transport.h, firmware/master_s3_idf/components/nvs_config/CMakeLists.txt, firmware/master_s3_idf/components/nvs_config/include/nvs_config.h, firmware/master_s3_idf/main/CMakeLists.txt, firmware/master_s3_idf/main/console_handler.cpp, firmware/master_s3_idf/main/main.cpp, firmware/master_s3_idf/sdkconfig, protocol/codec/codec.cpp, protocol/codec/codec.hpp
+- **Проблемы**: нет
+- **Конфликты**: нет
+- **Решения**: коммит cf9893a, ветка feature/esp-idf-6.1-migration, pushed to https://github.com/ZDarow/wireless-audio-21.git
+
 ---
 
 *Файл ведётся Project Documenter.*
