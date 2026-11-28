@@ -13,12 +13,12 @@
 | Область | Состояние | Основные пробелы |
 |---|---|---|
 | Архитектура | Header-only `firmware/common`, изоляция ролей через env, единый формат пакетов | — |
-| Транспорт | Wi-Fi UDP (смартфон→мастер), ESP-NOW/UDP (мастер→сателлиты) | V4: нет аутентификации источника UDP |
+| Транспорт | Wi-Fi UDP (смартфон→мастер), ESP-NOW/UDP (мастер→сателлиты) | V4: аутентификация источника UDP реализована (HMAC-SHA256) |
 | DSP | LR4 кроссовер, volume, limiter, tone, канальные громкости, delay lines | — |
-| I2S | Общая обёртка `i2s_output.h` (IDF 5.x + legacy), пины 5/4/6 | — |
-| Веб-UI | WebServer, REST API, SPA, auth (SHA-256, CSRF, rate limit), OTA, логи | V5: OTA без подписи; S-1: дефолтный пароль AP; монолит web_server.h |
+| I2S | Общая обёртка `i2s_output.h` (ESP-IDF v6.1 + legacy), пины 4/5/6 | — |
+| Веб-UI | WebServer, REST API, SPA, auth (SHA-256, CSRF, rate limit), OTA, логи | V5: OTA подпись Ed25519 реализована; S-1: forced password change реализовано; монолит web_server.h |
 | Сателлиты | Jitter buffer, VolumeControl, fade-in/out | C3.4: дрейф-коррекция не интегрирована |
-| CI/CD | `.github/workflows/ci.yml` написан, 0 runs | N1: Actions не активированы; нет HIL |
+| CI/CD | `.github/workflows/ci.yml` активирован | N1: Actions активированы; нет HIL |
 | Тесты | 6 хост-тестов, все зелёные | Нет тестов на железе |
 | Документация | AGENTS.md, README, PLAN.md, TASKS.md, architecture.md, hardware.md, wiring.md, CHANGES_REORG.md, TECHNICAL_SURVEY.md, INTEGRATION_RECOMMENDATIONS.md, EXTERNAL_REFERENCES.md | Реорганизация 22.11.2026: удалён мёртвый код (config.example.h, idf_component.yml, master_s3_config.h, аудит.txt), переименован g_udpBuf→g_udpAudioBuffer, добавлен .clang-tidy, шаг clang-format в CI |
 
@@ -33,9 +33,9 @@
 
 | ID | Задача | Файлы | Приоритет | Оценка | Статус |
 |---|---|---|---|---|---|
-| V4 | Аутентификация UDP-источника (HMAC-SHA256, ключ `AUDIO_UDP_AUTH_KEY`) | `common/transport/udp_audio_packet.h`, `master_s3/src/main.cpp` | 🔴 | 16 ч | ⬜ |
-| V5 | Подпись OTA (SimpleOTA Ed25519 + Monocypher) | `common/web/web_server.cpp`, `.github/workflows/ci.yml` | 🔴 | 40 ч | ⬜ |
-| S-1 | Forced password change при первом запуске (NVS v5 флаг) | `common/web/web_server.h`, `common/config/storage.h` | 🔴 | 16 ч | ⬜ |
+| V4 | Аутентификация UDP-источника (HMAC-SHA256, ключ `AUDIO_UDP_AUTH_KEY`) | `common/transport/udp_audio_packet.h`, `master_s3/src/main.cpp` | 🔴 | 16 ч | ✅ |
+| V5 | Подпись OTA (SimpleOTA Ed25519 + Monocypher) | `common/web/web_server.cpp`, `.github/workflows/ci.yml` | 🔴 | 40 ч | ✅ |
+| S-1 | Forced password change при первом запуске (NVS v5 флаг) | `common/web/web_server.h`, `common/config/storage.h` | 🔴 | 16 ч | ✅ |
 
 ### Критерий готовности спринта 1
 - `make -C test test` зелёный
@@ -74,7 +74,7 @@
 
 | ID | Задача | Файлы | Приоритет | Оценка | Статус |
 |---|---|---|---|---|---|
-| N1 | Активация GitHub Actions (Settings → Actions → Enable) | `.github/workflows/ci.yml` | 🟠 | 4 ч | ⬜ |
+| N1 | Активация GitHub Actions (Settings → Actions → Enable) | `.github/workflows/ci.yml` | 🟠 | 4 ч | ✅ |
 | A1 | Дekomпозиция `web_server.h` на модули | `common/web/web_*.cpp` | 🟠 | 40 ч | ⬜ |
 | N3 | SSE endpoint `/api/events` для статуса сателлитов | `common/web/web_server.cpp`, SPA | 🟠 | 16 ч | ⬜ |
 | N4 | HIL — self-hosted runner с ESP32-S3 | GitHub Actions self-hosted | 🟠 | 40 ч | ⬜ |
@@ -144,11 +144,11 @@ Preset-менеджмент, dirty indicator, mDNS проверка.
 
 ## 8. Критерий готовности проекта к открытому релизу
 
-- [ ] V4: UDP-аутентификация реализована и протестирована
-- [ ] V5: OTA подпись реализована (SimpleOTA Ed25519)
-- [ ] S-1: Forced password change при первом запуске
+- [x] V4: UDP-аутентификация реализована и протестирована
+- [x] V5: OTA подпись реализована (SimpleOTA Ed25519)
+- [x] S-1: Forced password change при первом запуске
 - [ ] C3.4: Дрейф-коррекция интегрирована в сателлит
-- [ ] N1: GitHub Actions активирован, зелёные runs
+- [x] N1: GitHub Actions активирован, зелёные runs
 - [ ] A1: `web_server.h` декомпозирован на модули
 - [ ] Все 6 хост-тестов зелёные
 - [ ] Сборка всех 3 env (master_s3_wifi, satellite_s3_left, satellite_s3_right) SUCCESS

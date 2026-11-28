@@ -322,14 +322,14 @@ wireless-audio-21/
   magic 0xA210 / 0xA211 с HMAC, см. ТЗ §10). A2DP недоступен на ESP32-S3.
 - `timestampMs` заполняется мастером в каждом пакете (C3.2), коррекция
   дрейфа часов на сателлите реализована (C3.4, `DriftCorrector`).
-- OLED-меню + энкодер реализовано (C4.x, Этап 4).
+- OLED-меню + энкодер частично реализовано (C4.1-C4.3, Этап 4 — в работе).
 - Канальные громкости L/R/Sub (C2.2) и fade сателлита (C3.5) реализованы;
   схема «разное время старта каналов» (ТЗ §8.2) — часть C3.4/F14.
 - mDNS (`http://audio-master.local`) — реализовано (F16).
 - ESP-NOW без шифрования (LMK/PMK не заданы) — см. `docs/REPO_AUDIT.md` V1.
 - UDP-аудио без аутентификации источника — частично закрыто C5.7:
-  поддерживается HMAC-SHA256 (магия 0xA211), но ключ `AUDIO_UDP_AUTH_KEY`
-  по умолчанию пуст (аутентификация отключена, принимаются только 0xA210).
+  поддерживается HMAC-SHA256 (магия 0xA211), ключ `AUDIO_UDP_AUTH_KEY`
+  задан в `config.example.env` (аутентификация включена по умолчанию).
   Включение требует согласованного ключа на мастере и в приложении-смартфона.
 
 ## 11. ESP-IDF миграция (`firmware/master_s3_idf/`)
@@ -352,7 +352,7 @@ wireless-audio-21/
 | `espnow_transport` | ESP-NOW unicast/broadcast (0xA210/0xA211/0xA212), AudioPacketHeader 16 байт |
 | `udp_audio` | UDP порт 5004, PCM приём, HMAC-SHA256 через mbedTLS |
 | `web_server` | HTTP REST API + SSE, cJSON, эндпоинты /api/*, /api/system/* |
-| `i2s_output` | esp_driver_i2s Master TX моно 16-bit для PCM5102A (BCK=5, WS=4, DATA=6) |
+| `i2s_output` | esp_driver_i2s Master TX моно 16-bit для PCM5102A (BCK=4, WS=5, DATA=6) |
 | `nvs_config` | NVS хранение NodeConfig (C API nvs_flash/nvs.h), kConfigVersion=1 |
 | `dns_captive` | UDP DNS сервер на порту 53, captive portal (softAP IP на все запросы) |
 | `ota_update` | OTA через esp_https_ota, POST /api/system/ota |

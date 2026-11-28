@@ -16,7 +16,7 @@ AUDIO_NODE_ROLE=MASTER
 
 # === Источник аудио ===
 AUDIO_SOURCE_MODE=WIFI
-AUDIO_TRANSPORT_MODE=UDP
+AUDIO_TRANSPORT_MODE=ESPNOW
 
 # === Wi-Fi ===
 AUDIO_WIFI_MODE=APSTA
@@ -54,8 +54,8 @@ AUDIO_DELAY_RIGHT_MS=0
 AUDIO_DELAY_SUB_MS=0
 
 # === GPIO (ESP32-S3, валидные пины) ===
-AUDIO_I2S_BCK=5
-AUDIO_I2S_WS=4
+AUDIO_I2S_BCK=4
+AUDIO_I2S_WS=5
 AUDIO_I2S_DATA_OUT=6
 AUDIO_OLED_SDA=21
 AUDIO_OLED_SCL=17
@@ -74,7 +74,7 @@ AUDIO_ESPNOW_CHANNEL=6
 default_envs = master_s3_wifi, satellite_s3_left, satellite_s3_right
 
 [env:master_s3_wifi]
-platform = pioarduino@55.03.311
+platform = espressif32@6.9.0
 board = esp32-s3-devkitc-1
 framework = arduino
 core_dir = .pio-core-master
@@ -82,7 +82,7 @@ build_flags =
     -I${PROJECT_DIR}/firmware/common
     -DAUDIO_NODE_ROLE=MASTER
     -DAUDIO_SOURCE_MODE=WIFI
-    -DAUDIO_TRANSPORT_MODE=UDP
+    -DAUDIO_TRANSPORT_MODE=ESPNOW
 lib_deps = 
     bblanchon/ArduinoJson@7.4.3
     olikraus/U8g2@2.35.15
@@ -91,7 +91,7 @@ lib_deps =
     # https://github.com/loupvaillant/Monocypher
 
 [env:satellite_s3_left]
-platform = pioarduino@55.03.311
+platform = espressif32@6.9.0
 board = esp32-s3-devkitc-1
 framework = arduino
 core_dir = .pio-core-master
@@ -103,7 +103,7 @@ lib_deps =
     bblanchon/ArduinoJson@7.4.3
 
 [env:satellite_s3_right]
-platform = pioarduino@55.03.311
+platform = espressif32@6.9.0
 board = esp32-s3-devkitc-1
 framework = arduino
 core_dir = .pio-core-master

@@ -1,6 +1,6 @@
 # AGENTS.md — руководство для агентов и разработчиков
 
-Беспроводная аудиосистема 2.1 на ESP32: мастер (сабвуфер) принимает звук по A2DP,
+Беспроводная аудиосистема 2.1 на ESP32-S3: мастер (сабвуфер) принимает звук по Wi-Fi UDP PCM,
 обрабатывает DSP-конвейером и передаёт на два беспроводных сателлита (ESP-NOW/UDP).
 
 ## Команды
@@ -47,7 +47,7 @@
 - **Целевая платформа — ESP32-S3** (мастер = сабвуфер). S3 не поддерживает A2DP,
   поэтому источник аудио — Wi-Fi UDP PCM со смартфона (`firmware/master_s3/`).
 - Поток мастера (реализовано, C3.1/C3.2): Wi-Fi UDP → jitter buffer → DSP (tone →
-  limiter → volume → LR4 crossover) → left/right → `DelayLine` → канальная
+  volume → limiter → LR4 crossover) → left/right → `DelayLine` → канальная
   громкость (C2.2) → батч 117 семплов → ESP-NOW/UDP; sub → `DelayLine` →
   канальная громкость → I2S.
 - Поток сателлита: RX → `parsePacket` → `JitterBuffer` → `DelayLine` →
@@ -59,8 +59,7 @@
   auth (SHA-256+соль, CSRF, rate limit), Wi-Fi-профили, OTA, логи, диагностику.
 - Режим Wi-Fi мастера: `AP_DIRECT` (AP без интернета), `STA` (клиент домашней сети)
   или `APSTA` — репитер: смартфон → AP мастера → NAT → домашняя сеть (интернет).
-- **`master_s3_wifi` собирается на pioarduino-платформе (Arduino core 3.3.11 /
-  IDF 5.5.5, тег `55.03.311`)**: только там lwip собран с
+- **`master_s3_wifi` собирается на чистом ESP-IDF v6.1** (pidf/компоненты в `firmware/master_s3_idf/`): только там lwip собран с
   `CONFIG_LWIP_IP_FORWARD`/`CONFIG_LWIP_IPV4_NAPT` и работает
   `esp_netif_napt_enable()`. Остальные env остаются на `espressif32@6.9.0`
   (core 2.0.17, NAPT недоступен).

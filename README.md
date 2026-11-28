@@ -1,6 +1,6 @@
 # Wireless Audio 2.1
 
-[![CI](https://img.shields.io/github/actions/workflow/status/ZDarow/wireless-audio-21/ci.yml?branch=main&label=CI)](https://github.com/ZDarow/wireless-audio-21/actions)
+[![CI](https://img.shields.io/github/actions/workflow/status/ZDarow/wireless-audio-21/ci.yml?branch=feature%2Fesp-idf-6.1-migration&label=CI)](https://github.com/ZDarow/wireless-audio-21/actions)
 [![License: GPL-3.0](https://img.shields.io/github/license/ZDarow/wireless-audio-21)](LICENSE)
 [![PlatformIO](https://img.shields.io/badge/PlatformIO-6.1.19-orange)](https://platformio.org)
 [![ESP32-S3](https://img.shields.io/badge/ESP32--S3-blue)](https://www.espressif.com/en/products/socs/esp32-s3)
@@ -38,14 +38,14 @@ Smartphone ──Wi-Fi UDP PCM──► ┌────────────�
 - NVS-хранение настроек (Preferences)
 - OLED-меню + энкодер на мастере (C4.x): громкость, кроссовер, задержки, статус сателлитов
 - Аутентификация источника UDP-аудио (C5.7): HMAC-SHA256 (магия 0xA211),
-  ключ `AUDIO_UDP_AUTH_KEY` (по умолчанию отключено)
+  ключ `AUDIO_UDP_AUTH_KEY` (задан в `config.example.env`)
 - Host-тесты чистых модулей (gcc, без железа)
 
 ## Структура проекта
 
 ```
 wireless-audio-21/
-├── platformio.ini              # env: master_a2dp, satellite_left/right (legacy core 2.0.17)
+├── platformio.ini              # env: master_s3_wifi, satellite_s3_left/right (ESP-IDF v6.1) + legacy env (master_a2dp, satellite_left/right)
 ├── apps/                       # бизнес-логика приложений (мастер, сателлиты)
 │   ├── master/                 # master_app.{h,cpp} + main.cpp (сабвуфер)
 │   ├── satellite_left/         # сателлит левый

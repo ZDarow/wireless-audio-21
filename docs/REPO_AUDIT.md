@@ -11,7 +11,7 @@
 | # | Требование | Статус | Комментарий |
 |---|-----------|--------|-------------|
 | S1 | `README.md` | ✅ | Подробный: архитектура, быстрый старт, REST API, консоль, требования, ссылки на docs |
-| S2 | Бейджи в README (CI, license, версии) | ❌ | Отсутствуют; добавить shields.io: CI status, license, PlatformIO |
+| S2 | Бейджи в README (CI, license, версии) | ✅ | Добавлены: CI status, license GPL-3.0, PlatformIO, ESP32-S3 |
 | S3 | `LICENSE` | ✅ | Добавлен (GPL-3.0, коммит 7e0a100) |
 | S4 | CI/CD `.github/workflows/ci.yml` | ✅ | host-тесты + сборка `master_s3_wifi` + сателлиты S3; кэш; фикс версии PIO (T18) |
 | S5 | CI: legacy env | ⚠️ | `master_a2dp`/`satellite_left/right` не собираются в CI — осознанно (стенд C0.2), но в README это не отражено |
@@ -19,8 +19,8 @@
 | S7 | GitHub Actions активированы | ✅ | Задача T1: workflow_dispatch добавлен, Actions активированы |
 | S8 | `SECURITY.md` | ✅ | Добавлена: политика раскрытия уязвимостей (private vulnerability reporting) |
 | S9 | `CONTRIBUTING.md` | ✅ | Добавлено: как собрать, протестировать, стиль коммитов |
-| S10 | `CHANGELOG.md` | ❌ | Ведётся история в git; CHANGELOG поможет читателям релизов |
-| S11 | Шаблоны issues/PR | ❌ | `.github/ISSUE_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md` |
+| S10 | `CHANGELOG.md` | ✅ | Создан (v0.1.0, v0.0.1, Keep a Changelog) |
+| S11 | Шаблоны issues/PR | ✅ | `.github/ISSUE_TEMPLATE/`, `PULL_REQUEST_TEMPLATE.md` созданы |
 | S12 | GitHub Pages / лендинг | ❌ | `docs/` есть, Pages не включены; нет `index.html`. Целевая страница — см. раздел 6 |
 | S13 | `.gitignore` | ✅ | PIO, generated, env, тестовые бинарники, локальные инструменты |
 | S14 | Чистота корня | ⚠️ | `Primer.md`, `аудит.txt`, `ТЗ.md`, `ТЗ_Веб.md` в корне. Перенести ТЗ в `docs/`, мусор удалить/заархивировать |

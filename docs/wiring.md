@@ -1,7 +1,7 @@
 # Подключение (wiring) Wireless Audio 2.1
 
-> Версия документа: 1.4 (02.09.2026). Все пины — по целевой плате
-> ESP32-S3-DevKitC-1 N8R2 (8MB flash, 2MB PSRAM).
+> Версия документа: 1.4 (28.11.2026). Все пины — по целевой плате
+> ESP32-S3-DevKitC-1 N16R8 (16MB flash, 8MB PSRAM).
 > Мастер: I2S BCK=GPIO4, WS=GPIO5, DATA=GPIO6 (дефолт `config.env`).
 > Сателлиты: I2S переопределены через build_flags в `platformio.ini`
 > (BCK=14, WS=13, DIN=12). GPIO22–25 на S3 невалидны

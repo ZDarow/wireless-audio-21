@@ -1,7 +1,7 @@
 Ниже — **рабочий skeleton-пример прошивки мастера** для ESP32-S3 с веб-интерфейсом:
 
 - Wi-Fi настройка через браузер;
-- AP fallback `Audio21-Setup`;
+- AP fallback `Audio21-Master`;
 - подключение к домашней сети;
 - проверка доступа в интернет;
 - статус Wi-Fi / Internet / Audio;
@@ -75,8 +75,8 @@ WebServer server(80);
 DNSServer dnsServer;
 Preferences prefs;
 
-const char *AP_SSID = "Audio21-Setup";
-const char *AP_PASS = "audio21master";
+const char *AP_SSID = "Audio21-Master";
+const char *AP_PASS = "change-me-first-run";
 
 String cfgSsid = "";
 String cfgPass = "";
@@ -941,14 +941,14 @@ pio device monitor
 Если сохранённой Wi-Fi сети нет, устройство поднимет точку:
 
 ```text
-SSID: Audio21-Setup
-PASS: audio21master
+SSID: Audio21-Master
+PASS: change-me-first-run
 IP:   192.168.4.1
 ```
 
 Далее:
 
-1. Подключиться смартфоном или ПК к `Audio21-Setup`.
+1. Подключиться смартфоном или ПК к `Audio21-Master`.
 2. Открыть:
 
 ```text
