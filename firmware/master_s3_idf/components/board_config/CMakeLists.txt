@@ -2,7 +2,7 @@
 # Профиль задается переменной BOARD_PROFILE (путь к boards/<имя>.json)
 # в корневом CMakeLists.txt проекта до include(project.cmake).
 
-idf_component_register(INCLUDE_DIRS "include" PRIV_REQUIRES)
+idf_component_register(PRIV_REQUIRES)
 
 # Путь к профилю платы (задается родительским проектом)
 if(NOT DEFINED BOARD_PROFILE)
