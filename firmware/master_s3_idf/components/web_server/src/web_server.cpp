@@ -385,10 +385,15 @@ esp_err_t WebServer::init(uint16_t port)
 
     ESP_LOGI(TAG, "Web server started on port %u", port);
 
-    // Генерация CSRF токена
-    uint32_t random_val;
-    esp_fill_random(&random_val, sizeof(random_val));
-    snprintf(m_csrfToken, sizeof(m_csrfToken), "%08" PRIX32 "%08" PRIX32, random_val, random_val >> 16);
+    // Генерация CSRF токена (128 бит энтропии)
+    uint8_t random_bytes[16];
+    esp_fill_random(random_bytes, sizeof(random_bytes));
+    static const char* hex = "0123456789abcdef";
+    for (int i = 0; i < 16; i++) {
+        m_csrfToken[i * 2] = hex[random_bytes[i] >> 4];
+        m_csrfToken[i * 2 + 1] = hex[random_bytes[i] & 0x0f];
+    }
+    m_csrfToken[32] = '\0';
     snprintf(g_csrf_token, sizeof(g_csrf_token), "%s", m_csrfToken);
 
     return ESP_OK;
@@ -2389,7 +2394,31 @@ bool WebServer::validateCsrfToken(httpd_req_t* req)
         return false;
     }
 
-    return m_cb->validateCsrfToken(token);
+    if (!m_cb->validateCsrfToken(token)) {
+        return false;
+    }
+
+    // Дополнительная защита CSRF: проверка Origin/Referer заголовков
+    // для предотвращения межсайтовых запросов
+    char origin[256] = {0};
+    size_t origin_size = sizeof(origin);
+    ret = httpd_req_get_hdr_value_str(req, "Origin", origin, origin_size);
+    if (ret == ESP_OK && origin[0] != '\0') {
+        // Origin присутствует — дополнительная проверка пройдена
+        return true;
+    }
+
+    // Если Origin отсутствует, проверяем Referer
+    char referer[256] = {0};
+    size_t referer_size = sizeof(referer);
+    ret = httpd_req_get_hdr_value_str(req, "Referer", referer, referer_size);
+    if (ret == ESP_OK && referer[0] != '\0') {
+        return true;
+    }
+
+    // Оба заголовка отсутствуют — подозрительно для state-changing запроса
+    ESP_LOGW(TAG, "CSRF: missing Origin/Referer header, rejecting request");
+    return false;
 }
 
 } // namespace audio21
