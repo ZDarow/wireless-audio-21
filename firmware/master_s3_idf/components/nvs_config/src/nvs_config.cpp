@@ -143,6 +143,14 @@ esp_err_t NvsConfig::load(NodeConfig& cfg)
         // Оставляем дефолтное значение из структуры NodeConfig
     }
 
+    // Читаем per-device админ-соль для PBKDF2
+    len = sizeof(cfg.adminSalt);
+    ret = nvs_get_str(m_handle, kKeyAdminSalt, cfg.adminSalt, &len);
+    if (ret != ESP_OK) {
+        // Соль не найдена — будет сгенерирована при первом вызове initAdminSalt()
+        cfg.adminSalt[0] = '\0';
+    }
+
     ESP_LOGI(TAG, "Config loaded from NVS: masterVolume=%d%%, crossover=%d Hz", cfg.masterVolume, cfg.crossoverHz);
     return ESP_OK;
 }
@@ -205,6 +213,12 @@ esp_err_t NvsConfig::save(const NodeConfig& cfg)
 
     ret = nvs_set_str(m_handle, kKeyEspNowLmk, cfg.espnowLmk);
     if (ret != ESP_OK) return ret;
+
+    // Сохраняем per-device админ-соль для PBKDF2
+    if (cfg.adminSalt[0] != '\0') {
+        ret = nvs_set_str(m_handle, kKeyAdminSalt, cfg.adminSalt);
+        if (ret != ESP_OK) return ret;
+    }
 
     ret = nvs_commit(m_handle);
     if (ret != ESP_OK) {

@@ -13,6 +13,24 @@ static const char *TAG = "web_server";
 // Глобальный CSRF токен для доступа из main.cpp
 static char g_csrf_token[33] = {0};
 
+// Проверка: требуется ли смена пароля (forced password change при первом запуске)
+// Разрешены только: login, logout, admin/setup, csrf, captive portal, root, favicon
+static esp_err_t checkForcedPasswordChange(WebServer* self, httpd_req_t* req)
+{
+    if (self && self->m_cb && self->m_cb->isForcedPasswordChangeRequired &&
+        self->m_cb->isForcedPasswordChangeRequired()) {
+        const char* uri = req->uri;
+        if (strcmp(uri, "/api/login") == 0 || strcmp(uri, "/api/logout") == 0 ||
+            strcmp(uri, "/api/admin/setup") == 0 || strcmp(uri, "/api/csrf") == 0 ||
+            strcmp(uri, "/captive") == 0 || strcmp(uri, "/") == 0 ||
+            strcmp(uri, "/favicon.ico") == 0) {
+            return ESP_OK;
+        }
+        return ESP_ERR_FORBIDDEN;
+    }
+    return ESP_OK;
+}
+
 // Список подключённых SSE клиентов
 static httpd_handle_t s_sseServer = nullptr;
 
@@ -492,6 +510,10 @@ esp_err_t WebServer::onPostVolume(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
 
     // Проверка CSRF токена
     if (!self->validateCsrfToken(req)) {
@@ -551,6 +573,10 @@ esp_err_t WebServer::onPostCrossover(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->setCrossoverHz) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
 
     // Проверка CSRF токена
@@ -612,6 +638,10 @@ esp_err_t WebServer::onPostReboot(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
 
     // Проверка CSRF токена
     if (!self->validateCsrfToken(req)) {
@@ -640,6 +670,10 @@ esp_err_t WebServer::onPostFactoryReset(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
 
     // Проверка CSRF токена
     if (!self->validateCsrfToken(req)) {
@@ -664,6 +698,10 @@ esp_err_t WebServer::onPostOta(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->otaUpdate) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
 
     // Проверка CSRF токена
@@ -716,6 +754,10 @@ esp_err_t WebServer::onPostUpdate(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->otaUpdateFile) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
 
     // Проверка CSRF токена
@@ -791,6 +833,10 @@ esp_err_t WebServer::onPostWifi(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
 
     // Проверка CSRF токена
     if (!self->validateCsrfToken(req)) {
@@ -852,6 +898,10 @@ esp_err_t WebServer::onPostMute(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
@@ -889,6 +939,10 @@ esp_err_t WebServer::onPostTone(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->setTone) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
@@ -943,6 +997,10 @@ esp_err_t WebServer::onPostChannelVolumes(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->setChannelVolumes) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
@@ -1000,6 +1058,10 @@ esp_err_t WebServer::onPutDelay(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
@@ -1056,6 +1118,10 @@ esp_err_t WebServer::onPutWifiMode(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
@@ -1094,6 +1160,10 @@ esp_err_t WebServer::onPostWifiApPassword(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
@@ -1131,6 +1201,10 @@ esp_err_t WebServer::onPutHostname(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->setHostname) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
@@ -1186,6 +1260,10 @@ esp_err_t WebServer::onPostNetCheck(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
@@ -1220,6 +1298,10 @@ esp_err_t WebServer::onPostConfigImport(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->configImport) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    esp_err_t ret = checkForcedPasswordChange(self, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
     if (!self->validateCsrfToken(req)) {
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");

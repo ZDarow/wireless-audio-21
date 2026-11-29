@@ -265,6 +265,9 @@ struct NodeConfig {
     // Пустая строка = подпись не требуется (обратная совместимость).
     // Настраивается в config.env как AUDIO_OTA_PUBLIC_KEY.
     char otaPublicKey[65] = "";
+    // Per-device соль для PBKDF2 (hex, 32 символа). Генерируется случайно при
+    // первом запуске и сохраняется в NVS. Заменяет статическую Auth::kSalt.
+    char adminSalt[33] = "";
 
     // --- Сателлиты ---
     MacAddr leftSatMac = MacAddr{AUDIO_LEFT_SAT_MAC};

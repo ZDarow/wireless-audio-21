@@ -135,6 +135,8 @@ struct WebServerCallbacks {
     esp_err_t (*logout)(const char* token);
     // admin setup: первичная настройка админа (установить пароль)
     esp_err_t (*adminSetup)(const char* username, const char* password);
+    // Проверка: требуется ли смена пароля (forced password change при первом запуске)
+    bool (*isForcedPasswordChangeRequired)(void);
 };
 
 class WebServer {

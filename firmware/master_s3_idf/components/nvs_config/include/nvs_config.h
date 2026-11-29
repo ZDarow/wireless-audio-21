@@ -30,6 +30,7 @@ static constexpr char kKeyTimezone[] = "tz";
 static constexpr char kKeyUdpAuthKey[] = "udpk";
 static constexpr char kKeyEspNowPmk[] = "pmk";
 static constexpr char kKeyEspNowLmk[] = "lmk";
+static constexpr char kKeyAdminSalt[] = "adminsalt";
 
 // Используем общую структуру NodeConfig из common/config/node_config.h.
 // kConfigVersion берётся из той же структуры (version = kConfigVersion).

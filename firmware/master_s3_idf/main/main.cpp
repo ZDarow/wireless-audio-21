@@ -150,25 +150,40 @@ static constexpr uint32_t kDiscoveryIntervalMs = 3000;
 
 char g_adminSalt[33] = {0}; // per-device соль для PBKDF2
 
-// Генерация per-device соли из MAC-адреса (детерминированная, не требует NVS)
+// Генерация per-device соли для PBKDF2.
+// Сначала пробуем прочитать из NVS (g_cfg.adminSalt). Если не найдено —
+// генерируем случайную через esp_fill_random() и сохраняем в NVS.
 static void initAdminSalt(void) {
     if (g_adminSalt[0] != '\0') return; // уже инициализирована
-    uint8_t mac[6] = {0};
-    esp_wifi_get_mac(WIFI_IF_AP, mac);
-    // Если MAC нулевой (Wi-Fi не инициализирован), используем статическую соль
-    bool allZero = true;
-    for (int i = 0; i < 6; i++) if (mac[i] != 0) { allZero = false; break; }
-    if (allZero) {
-        strcpy(g_adminSalt, audio21::Auth::kSalt);
+
+    // Пробуем прочитать соль из NVS (уже загружена в g_cfg.adminSalt)
+    if (g_cfg.adminSalt[0] != '\0') {
+        strncpy(g_adminSalt, g_cfg.adminSalt, sizeof(g_adminSalt) - 1);
+        g_adminSalt[sizeof(g_adminSalt) - 1] = '\0';
+        ESP_LOGI(TAG, "Admin salt loaded from NVS");
         return;
     }
-    // Hex-кодируем MAC как соль
+
+    // Генерируем случайную соль через аппаратный RNG
+    uint8_t randomBytes[16];
+    esp_fill_random(randomBytes, sizeof(randomBytes));
     static const char* hex = "0123456789abcdef";
-    for (int i = 0; i < 6; i++) {
-        g_adminSalt[i * 2] = hex[mac[i] >> 4];
-        g_adminSalt[i * 2 + 1] = hex[mac[i] & 0x0f];
+    for (int i = 0; i < 16; i++) {
+        g_adminSalt[i * 2] = hex[randomBytes[i] >> 4];
+        g_adminSalt[i * 2 + 1] = hex[randomBytes[i] & 0x0f];
     }
-    g_adminSalt[12] = '\0';
+    g_adminSalt[32] = '\0';
+
+    // Сохраняем в NVS для следующих перезагрузок
+    strncpy(g_cfg.adminSalt, g_adminSalt, sizeof(g_cfg.adminSalt) - 1);
+    g_cfg.adminSalt[sizeof(g_cfg.adminSalt) - 1] = '\0';
+    if (g_nvsConfig) {
+        g_nvsConfig->save(g_cfg);
+        ESP_LOGI(TAG, "Admin salt generated and saved to NVS");
+    } else {
+        ESP_LOGW(TAG, "Admin salt generated but NVS not ready — will be regenerated on next boot");
+    }
+    ESP_LOGI(TAG, "Admin salt initialized: %s", g_adminSalt);
 }
 
 
@@ -401,6 +416,7 @@ Session g_sessions[kMaxSessions];
 char g_adminUsername[32] = "admin";
 char g_adminPasswordHash[65] = {0}; // PBKDF2 hash string or SHA-256 hex
 bool g_adminSetupDone = false;
+bool g_forcedPasswordChange = true; // при первом запуске требуется смена пароля
 
 static void sha256Hex(const char* input, char* outputHex)
 {
@@ -444,6 +460,7 @@ int loginCallback(const char* username, const char* password, char* tokenOut, si
                     g_sessions[i].active = true;
                     strncpy(tokenOut, tokenBuf, tokenOutSize - 1);
                     tokenOut[tokenOutSize - 1] = '\0';
+                    g_forcedPasswordChange = true; // требуется смена пароля при первом входе
                     return (int)strlen(tokenOut);
                 }
             }
@@ -468,6 +485,7 @@ int loginCallback(const char* username, const char* password, char* tokenOut, si
             g_sessions[i].active = true;
             strncpy(tokenOut, tokenBuf, tokenOutSize - 1);
             tokenOut[tokenOutSize - 1] = '\0';
+            g_forcedPasswordChange = false; // авторизован — больше не требуется смена
             return (int)strlen(tokenOut);
         }
     }
@@ -492,6 +510,7 @@ static esp_err_t adminSetupCallback(const char* username, const char* password)
     // Хешируем пароль через PBKDF2-HMAC-SHA256 с per-device солью
     audio21::Auth::hashPassword(password, g_adminPasswordHash, g_adminSalt);
     g_adminSetupDone = true;
+    g_forcedPasswordChange = false; // пароль настроен — больше не требуется смена
     ESP_LOGI(TAG, "Admin setup done: user=%s", g_adminUsername);
     return ESP_OK;
 }
@@ -635,6 +654,11 @@ bool validateCsrfTokenCallback(const char* token)
 // Предварительное объявление для переконфигурации Wi-Fi
 
 
+// Проверка: требуется ли смена пароля (forced password change при первом запуске)
+static bool isForcedPasswordChangeRequired(void) {
+    return g_forcedPasswordChange;
+}
+
 static const WebServerCallbacks g_webCallbacks = {
     .getStatus = getStatusCallback,
     .setVolume = setVolumeCallback,
@@ -673,6 +697,7 @@ static const WebServerCallbacks g_webCallbacks = {
     .login = loginCallback,
     .logout = logoutCallback,
     .adminSetup = adminSetupCallback,
+    .isForcedPasswordChangeRequired = isForcedPasswordChangeRequired,
 };
 
 // Предварительное объявление (вызывается из onPcm до определения flushTxBatch).
