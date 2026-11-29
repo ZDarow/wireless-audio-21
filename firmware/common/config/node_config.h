@@ -194,7 +194,7 @@ constexpr int kVolumeMin = 0;
 constexpr int kVolumeMax = 100;
 
 // Версия схемы NVS (инкрементировать при изменении структуры NodeConfig).
-static constexpr uint32_t kConfigVersion = 1;
+static constexpr uint32_t kConfigVersion = 2;
 
 // Текущая настройка узла (что хранится в NVS и отдаётся через API)
 struct NodeConfig {
@@ -268,6 +268,10 @@ struct NodeConfig {
     // Per-device соль для PBKDF2 (hex, 32 символа). Генерируется случайно при
     // первом запуске и сохраняется в NVS. Заменяет статическую Auth::kSalt.
     char adminSalt[33] = "";
+    // Имя пользователя администратора (дефолт: "admin").
+    char adminUsername[32] = "admin";
+    // Выполнена ли первичная настройка администратора (персистентно в NVS).
+    bool adminSetupDone = false;
 
     // --- Сателлиты ---
     MacAddr leftSatMac = MacAddr{AUDIO_LEFT_SAT_MAC};

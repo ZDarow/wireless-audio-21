@@ -148,6 +148,10 @@ static constexpr uint32_t kDiscoveryIntervalMs = 3000;
 
 
 char g_adminSalt[33] = {0}; // per-device соль для PBKDF2
+char g_adminUsername[32] = "admin";
+char g_adminPasswordHash[65] = {0}; // PBKDF2 hash string or SHA-256 hex
+bool g_adminSetupDone = false;
+bool g_forcedPasswordChange = true; // при первом запуске требуется смена пароля
 
 // Генерация per-device соли для PBKDF2.
 // Сначала пробуем прочитать из NVS (g_cfg.adminSalt). Если не найдено —
@@ -412,10 +416,8 @@ struct Session {
 };
 
 Session g_sessions[kMaxSessions];
-char g_adminUsername[32] = "admin";
-char g_adminPasswordHash[65] = {0}; // PBKDF2 hash string or SHA-256 hex
-bool g_adminSetupDone = false;
-bool g_forcedPasswordChange = true; // при первом запуске требуется смена пароля
+// adminUsername, adminPasswordHash, adminSetupDone, forcedPasswordChange
+// теперь берутся из g_cfg (персистентно в NVS), а не из локальных глобалов.
 
 static void sha256Hex(const char* input, char* outputHex)
 {
@@ -485,6 +487,10 @@ int loginCallback(const char* username, const char* password, char* tokenOut, si
             strncpy(tokenOut, tokenBuf, tokenOutSize - 1);
             tokenOut[tokenOutSize - 1] = '\0';
             g_forcedPasswordChange = false; // авторизован — больше не требуется смена
+            g_cfg.forcedPasswordChange = g_forcedPasswordChange;
+            if (g_nvsConfig) {
+                g_nvsConfig->save(g_cfg);
+            }
             return (int)strlen(tokenOut);
         }
     }
@@ -510,6 +516,18 @@ static esp_err_t adminSetupCallback(const char* username, const char* password)
     audio21::Auth::hashPassword(password, g_adminPasswordHash, g_adminSalt);
     g_adminSetupDone = true;
     g_forcedPasswordChange = false; // пароль настроен — больше не требуется смена
+    // Сохраняем в конфиг для персистентности в NVS (переживёт перезагрузку)
+    strncpy(g_cfg.adminUsername, g_adminUsername, sizeof(g_cfg.adminUsername) - 1);
+    g_cfg.adminUsername[sizeof(g_cfg.adminUsername) - 1] = '\0';
+    strncpy(g_cfg.adminPasswordHash, g_adminPasswordHash, sizeof(g_cfg.adminPasswordHash) - 1);
+    g_cfg.adminPasswordHash[sizeof(g_cfg.adminPasswordHash) - 1] = '\0';
+    g_cfg.adminSetupDone = g_adminSetupDone;
+    g_cfg.forcedPasswordChange = g_forcedPasswordChange;
+    g_cfg.authEnabled = true;
+    if (g_nvsConfig) {
+        g_nvsConfig->save(g_cfg);
+        ESP_LOGI(TAG, "Admin config saved to NVS (persistent across reboots)");
+    }
     ESP_LOGI(TAG, "Admin setup done: user=%s", g_adminUsername);
     return ESP_OK;
 }
@@ -658,6 +676,21 @@ static bool isForcedPasswordChangeRequired(void) {
     return g_forcedPasswordChange;
 }
 
+// Проверка: аутентифицирован ли запрос (валидный сессионный токен)
+static bool isAuthenticatedCallback(const char* sessionToken) {
+    if (!sessionToken || sessionToken[0] == '\0') {
+        return false;
+    }
+    uint32_t nowMs = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    cleanupExpiredSessions(nowMs);
+    for (size_t i = 0; i < kMaxSessions; i++) {
+        if (g_sessions[i].active && strcmp(g_sessions[i].token, sessionToken) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static const WebServerCallbacks g_webCallbacks = {
     .getStatus = getStatusCallback,
     .setVolume = setVolumeCallback,
@@ -697,6 +730,7 @@ static const WebServerCallbacks g_webCallbacks = {
     .logout = logoutCallback,
     .adminSetup = adminSetupCallback,
     .isForcedPasswordChangeRequired = isForcedPasswordChangeRequired,
+    .isAuthenticated = isAuthenticatedCallback,
 };
 
 // Предварительное объявление (вызывается из onPcm до определения flushTxBatch).
@@ -921,6 +955,14 @@ extern "C" void app_main(void)
     }
     g_volumePercent = g_cfg.masterVolume;
     g_crossoverHz = g_cfg.crossoverHz;
+
+    // Инициализация состояния безопасности из загруженного конфига (персистентно в NVS)
+    strncpy(g_adminUsername, g_cfg.adminUsername, sizeof(g_adminUsername) - 1);
+    g_adminUsername[sizeof(g_adminUsername) - 1] = '\0';
+    strncpy(g_adminPasswordHash, g_cfg.adminPasswordHash, sizeof(g_adminPasswordHash) - 1);
+    g_adminPasswordHash[sizeof(g_adminPasswordHash) - 1] = '\0';
+    g_adminSetupDone = g_cfg.adminSetupDone;
+    g_forcedPasswordChange = g_cfg.forcedPasswordChange;
 
     // Инициализация аудио-объектов (после инициализации кучи)
     // Пытаемся выделить большие буферы в PSRAM, если доступна.

@@ -31,6 +31,12 @@ static constexpr char kKeyUdpAuthKey[] = "udpk";
 static constexpr char kKeyEspNowPmk[] = "pmk";
 static constexpr char kKeyEspNowLmk[] = "lmk";
 static constexpr char kKeyAdminSalt[] = "adminsalt";
+// Администраторские настройки (персистентность состояния безопасности)
+static constexpr char kKeyAdminUsername[] = "adminuser";
+static constexpr char kKeyAdminPasswordHash[] = "adminhash";
+static constexpr char kKeyAuthEnabled[] = "authenabled";
+static constexpr char kKeyForcedPasswordChange[] = "forcepw";
+static constexpr char kKeyAdminSetupDone[] = "adminsetup";
 
 // Используем общую структуру NodeConfig из common/config/node_config.h.
 // kConfigVersion берётся из той же структуры (version = kConfigVersion).

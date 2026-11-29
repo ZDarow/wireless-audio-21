@@ -30,6 +30,24 @@ static esp_err_t checkForcedPasswordChange(const WebServerCallbacks* cb, httpd_r
     return ESP_OK;
 }
 
+// Проверяет, что URL в заголовке Origin/Referer указывает на наш сервер.
+// host — значение заголовка Host (например, "192.168.1.100" или "audio-master.local").
+static bool originMatchesHost(const char* origin, const char* host)
+{
+    if (!origin || !host || origin[0] == '\0' || host[0] == '\0') {
+        return false;
+    }
+    // Ищем "://" в origin
+    const char* protoSep = strstr(origin, "://");
+    if (!protoSep) return false;
+    const char* hostStart = protoSep + 3;
+    // Хост заканчивается на '/', ':', или конце строки
+    size_t hostLen = strlen(host);
+    if (strncmp(hostStart, host, hostLen) != 0) return false;
+    char afterHost = hostStart[hostLen];
+    return (afterHost == '\0' || afterHost == '/' || afterHost == ':');
+}
+
 // Список подключённых SSE клиентов
 static httpd_handle_t s_sseServer = nullptr;
 
@@ -495,6 +513,17 @@ esp_err_t WebServer::onGetStatus(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->getStatus) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    // Проверка аутентификации — endpoint отдаёт системную информацию
+    if (self->m_cb->isAuthenticated) {
+        char sessionToken[65] = {0};
+        size_t tokenSize = sizeof(sessionToken);
+        if (httpd_req_get_hdr_value_str(req, "X-Session-Token", sessionToken, tokenSize) != ESP_OK ||
+            sessionToken[0] == '\0' ||
+            !self->m_cb->isAuthenticated(sessionToken)) {
+            httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Authentication required");
+            return ESP_FAIL;
+        }
     }
 
     char buf[512];
@@ -1113,6 +1142,17 @@ esp_err_t WebServer::onGetWifiScan(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    // Проверка аутентификации — endpoint отдаёт список nearby Wi-Fi сетей
+    if (self->m_cb->isAuthenticated) {
+        char sessionToken[65] = {0};
+        size_t tokenSize = sizeof(sessionToken);
+        if (httpd_req_get_hdr_value_str(req, "X-Session-Token", sessionToken, tokenSize) != ESP_OK ||
+            sessionToken[0] == '\0' ||
+            !self->m_cb->isAuthenticated(sessionToken)) {
+            httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Authentication required");
+            return ESP_FAIL;
+        }
+    }
     char buf[1024];
     int len = self->m_cb->wifiScan(buf, sizeof(buf));
     if (len < 0) {
@@ -1286,6 +1326,17 @@ esp_err_t WebServer::onGetConfigExport(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
+    // Проверка аутентификации — endpoint отдаёт конфиденциальные данные (пароли, ключи)
+    if (self->m_cb->isAuthenticated) {
+        char sessionToken[65] = {0};
+        size_t tokenSize = sizeof(sessionToken);
+        if (httpd_req_get_hdr_value_str(req, "X-Session-Token", sessionToken, tokenSize) != ESP_OK ||
+            sessionToken[0] == '\0' ||
+            !self->m_cb->isAuthenticated(sessionToken)) {
+            httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Authentication required");
+            return ESP_FAIL;
+        }
+    }
     char buf[2048];
     int len = self->m_cb->configExport(buf, sizeof(buf));
     if (len < 0) {
@@ -1347,6 +1398,17 @@ esp_err_t WebServer::onGetDiagnostics(httpd_req_t* req)
     if (!self || !self->m_cb || !self->m_cb->diagnosticsGet) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
+    }
+    // Проверка аутентификации — endpoint отдаёт системную информацию
+    if (self->m_cb->isAuthenticated) {
+        char sessionToken[65] = {0};
+        size_t tokenSize = sizeof(sessionToken);
+        if (httpd_req_get_hdr_value_str(req, "X-Session-Token", sessionToken, tokenSize) != ESP_OK ||
+            sessionToken[0] == '\0' ||
+            !self->m_cb->isAuthenticated(sessionToken)) {
+            httpd_resp_send_err(req, HTTPD_401_UNAUTHORIZED, "Authentication required");
+            return ESP_FAIL;
+        }
     }
     char buf[2048];
     int len = self->m_cb->diagnosticsGet(buf, sizeof(buf));
@@ -1778,6 +1840,18 @@ esp_err_t WebServer::onPostCaptivePortal(httpd_req_t* req)
     WebServer* self = static_cast<WebServer*>(req->user_ctx);
     if (!self || !self->m_cb || !self->m_cb->setWifiConfig) {
         httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
+
+    // Проверка forced password change (captive portal меняет конфигурацию Wi-Fi)
+    esp_err_t ret = checkForcedPasswordChange(self->m_cb, req);
+    if (ret != ESP_OK) {
+        return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
+    }
+
+    // Проверка CSRF токена
+    if (!self->validateCsrfToken(req)) {
+        httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
     }
 
@@ -2399,13 +2473,17 @@ bool WebServer::validateCsrfToken(httpd_req_t* req)
     }
 
     // Дополнительная защита CSRF: проверка Origin/Referer заголовков
-    // для предотвращения межсайтовых запросов
+    // для предотвращения межсайтовых запросов. Origin/Referer должен
+    // указывать на наш сервер (совпадение по хосту).
     char origin[256] = {0};
     size_t origin_size = sizeof(origin);
     ret = httpd_req_get_hdr_value_str(req, "Origin", origin, origin_size);
     if (ret == ESP_OK && origin[0] != '\0') {
-        // Origin присутствует — дополнительная проверка пройдена
-        return true;
+        if (originMatchesHost(origin, req->host)) {
+            return true;
+        }
+        ESP_LOGW(TAG, "CSRF: Origin header does not match server host (%s vs %s)", origin, req->host);
+        return false;
     }
 
     // Если Origin отсутствует, проверяем Referer
@@ -2413,7 +2491,11 @@ bool WebServer::validateCsrfToken(httpd_req_t* req)
     size_t referer_size = sizeof(referer);
     ret = httpd_req_get_hdr_value_str(req, "Referer", referer, referer_size);
     if (ret == ESP_OK && referer[0] != '\0') {
-        return true;
+        if (originMatchesHost(referer, req->host)) {
+            return true;
+        }
+        ESP_LOGW(TAG, "CSRF: Referer header does not match server host (%s vs %s)", referer, req->host);
+        return false;
     }
 
     // Оба заголовка отсутствуют — подозрительно для state-changing запроса

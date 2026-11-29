@@ -137,6 +137,8 @@ struct WebServerCallbacks {
     esp_err_t (*adminSetup)(const char* username, const char* password);
     // Проверка: требуется ли смена пароля (forced password change при первом запуске)
     bool (*isForcedPasswordChangeRequired)(void);
+    // Проверка: аутентифицирован ли текущий запрос (валидный сессионный токен)
+    bool (*isAuthenticated)(const char* sessionToken);
 };
 
 class WebServer {

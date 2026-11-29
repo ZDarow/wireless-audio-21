@@ -151,7 +151,42 @@ esp_err_t NvsConfig::load(NodeConfig& cfg)
         cfg.adminSalt[0] = '\0';
     }
 
-    ESP_LOGI(TAG, "Config loaded from NVS: masterVolume=%d%%, crossover=%d Hz", cfg.masterVolume, cfg.crossoverHz);
+    // Читаем админ-соль для PBKDF2
+    len = sizeof(cfg.adminSalt);
+    ret = nvs_get_str(m_handle, kKeyAdminSalt, cfg.adminSalt, &len);
+    if (ret != ESP_OK) {
+        // Соль не найдена — будет сгенерирована при первом вызове initAdminSalt()
+        cfg.adminSalt[0] = '\0';
+    }
+
+    // Читаем настройки администратора (персистентность состояния безопасности)
+    len = sizeof(cfg.adminUsername);
+    ret = nvs_get_str(m_handle, kKeyAdminUsername, cfg.adminUsername, &len);
+    if (ret != ESP_OK) {
+        strncpy(cfg.adminUsername, "admin", sizeof(cfg.adminUsername) - 1);
+        cfg.adminUsername[sizeof(cfg.adminUsername) - 1] = '\0';
+    }
+
+    len = sizeof(cfg.adminPasswordHash);
+    ret = nvs_get_str(m_handle, kKeyAdminPasswordHash, cfg.adminPasswordHash, &len);
+    if (ret != ESP_OK) {
+        cfg.adminPasswordHash[0] = '\0';
+    }
+
+    uint8_t authEnabled = 0;
+    ret = nvs_get_u8(m_handle, kKeyAuthEnabled, &authEnabled);
+    cfg.authEnabled = authEnabled ? true : false;
+
+    uint8_t forcedPw = 1;
+    ret = nvs_get_u8(m_handle, kKeyForcedPasswordChange, &forcedPw);
+    cfg.forcedPasswordChange = forcedPw ? true : false;
+
+    uint8_t setupDone = 0;
+    ret = nvs_get_u8(m_handle, kKeyAdminSetupDone, &setupDone);
+    cfg.adminSetupDone = setupDone ? true : false;
+
+    ESP_LOGI(TAG, "Config loaded from NVS: masterVolume=%d%%, crossover=%d Hz, adminSetupDone=%d",
+             cfg.masterVolume, cfg.crossoverHz, cfg.adminSetupDone ? 1 : 0);
     return ESP_OK;
 }
 
@@ -220,13 +255,30 @@ esp_err_t NvsConfig::save(const NodeConfig& cfg)
         if (ret != ESP_OK) return ret;
     }
 
+    // Сохраняем настройки администратора (персистентность состояния безопасности)
+    ret = nvs_set_str(m_handle, kKeyAdminUsername, cfg.adminUsername);
+    if (ret != ESP_OK) return ret;
+
+    ret = nvs_set_str(m_handle, kKeyAdminPasswordHash, cfg.adminPasswordHash);
+    if (ret != ESP_OK) return ret;
+
+    ret = nvs_set_u8(m_handle, kKeyAuthEnabled, cfg.authEnabled ? 1 : 0);
+    if (ret != ESP_OK) return ret;
+
+    ret = nvs_set_u8(m_handle, kKeyForcedPasswordChange, cfg.forcedPasswordChange ? 1 : 0);
+    if (ret != ESP_OK) return ret;
+
+    ret = nvs_set_u8(m_handle, kKeyAdminSetupDone, cfg.adminSetupDone ? 1 : 0);
+    if (ret != ESP_OK) return ret;
+
     ret = nvs_commit(m_handle);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "nvs_commit failed: %s", esp_err_to_name(ret));
         return ret;
     }
 
-    ESP_LOGI(TAG, "Config saved to NVS: masterVolume=%d%%, crossover=%d Hz", cfg.masterVolume, cfg.crossoverHz);
+    ESP_LOGI(TAG, "Config saved to NVS: masterVolume=%d%%, crossover=%d Hz, adminSetupDone=%d",
+             cfg.masterVolume, cfg.crossoverHz, cfg.adminSetupDone ? 1 : 0);
     return ESP_OK;
 }
 
