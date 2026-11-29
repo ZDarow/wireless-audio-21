@@ -156,6 +156,10 @@ public:
     // Установить коллбеки
     void setCallbacks(const WebServerCallbacks* cb);
 
+    // Глобальные функции для доступа к CSRF токену из main.cpp
+    const char* web_server_get_csrf_token(void);
+    bool web_server_validate_csrf_token(const char* token);
+
     // Отправить SSE событие всем подключённым клиентам
     // event — тип события (например, "satellite"), data — JSON данные
     esp_err_t sseBroadcast(const char* event, const char* data);

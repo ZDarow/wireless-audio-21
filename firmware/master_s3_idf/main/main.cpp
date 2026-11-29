@@ -16,7 +16,6 @@
 #include "esp_netif.h"
 #include "driver/uart.h"
 #include "mbedtls/md.h"
-#include "mbedtls/pkcs5.h"
 #include "esp_task_wdt.h"
 
 // DSP модули
