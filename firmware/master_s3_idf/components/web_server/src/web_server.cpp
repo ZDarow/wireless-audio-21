@@ -15,10 +15,9 @@ static char g_csrf_token[33] = {0};
 
 // Проверка: требуется ли смена пароля (forced password change при первом запуске)
 // Разрешены только: login, logout, admin/setup, csrf, captive portal, root, favicon
-static esp_err_t checkForcedPasswordChange(WebServer* self, httpd_req_t* req)
+static esp_err_t checkForcedPasswordChange(const WebServerCallbacks* cb, httpd_req_t* req)
 {
-    if (self && self->m_cb && self->m_cb->isForcedPasswordChangeRequired &&
-        self->m_cb->isForcedPasswordChangeRequired()) {
+    if (cb && cb->isForcedPasswordChangeRequired && cb->isForcedPasswordChangeRequired()) {
         const char* uri = req->uri;
         if (strcmp(uri, "/api/login") == 0 || strcmp(uri, "/api/logout") == 0 ||
             strcmp(uri, "/api/admin/setup") == 0 || strcmp(uri, "/api/csrf") == 0 ||
@@ -26,7 +25,7 @@ static esp_err_t checkForcedPasswordChange(WebServer* self, httpd_req_t* req)
             strcmp(uri, "/favicon.ico") == 0) {
             return ESP_OK;
         }
-        return ESP_ERR_FORBIDDEN;
+        return HTTPD_403_FORBIDDEN;
     }
     return ESP_OK;
 }
@@ -510,7 +509,8 @@ esp_err_t WebServer::onPostVolume(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -522,7 +522,7 @@ esp_err_t WebServer::onPostVolume(httpd_req_t* req)
     }
 
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -574,7 +574,8 @@ esp_err_t WebServer::onPostCrossover(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -586,7 +587,7 @@ esp_err_t WebServer::onPostCrossover(httpd_req_t* req)
     }
 
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -638,7 +639,8 @@ esp_err_t WebServer::onPostReboot(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -655,7 +657,7 @@ esp_err_t WebServer::onPostReboot(httpd_req_t* req)
     // Небольшая задержка для доставки ответа
     vTaskDelay(pdMS_TO_TICKS(100));
 
-    esp_err_t ret = self->m_cb->reboot();
+    ret = self->m_cb->reboot();
     if (ret != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
@@ -670,7 +672,8 @@ esp_err_t WebServer::onPostFactoryReset(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -684,7 +687,7 @@ esp_err_t WebServer::onPostFactoryReset(httpd_req_t* req)
     self->sendJson(req, "{\"ok\":true, \"resetting\":true}");
     vTaskDelay(pdMS_TO_TICKS(100));
 
-    esp_err_t ret = self->m_cb->factoryReset();
+    ret = self->m_cb->factoryReset();
     if (ret != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
@@ -699,7 +702,8 @@ esp_err_t WebServer::onPostOta(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -711,7 +715,7 @@ esp_err_t WebServer::onPostOta(httpd_req_t* req)
     }
 
     char buf[256];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -755,7 +759,8 @@ esp_err_t WebServer::onPostUpdate(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -796,7 +801,7 @@ esp_err_t WebServer::onPostUpdate(httpd_req_t* req)
     esp_err_t sigRet = httpd_req_get_hdr_value_str(req, "X-OTA-Signature", signatureHex, sizeof(signatureHex));
     const char* signaturePtr = (sigRet == ESP_OK && signatureHex[0] != '\0') ? signatureHex : nullptr;
 
-    esp_err_t ret = self->m_cb->otaUpdateFile(data, received, signaturePtr);
+    ret = self->m_cb->otaUpdateFile(data, received, signaturePtr);
     free(data);
 
     if (ret != ESP_OK) {
@@ -833,7 +838,8 @@ esp_err_t WebServer::onPostWifi(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -845,7 +851,7 @@ esp_err_t WebServer::onPostWifi(httpd_req_t* req)
     }
 
     char buf[512];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -898,7 +904,8 @@ esp_err_t WebServer::onPostMute(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -907,7 +914,7 @@ esp_err_t WebServer::onPostMute(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -940,7 +947,8 @@ esp_err_t WebServer::onPostTone(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -949,7 +957,7 @@ esp_err_t WebServer::onPostTone(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -998,7 +1006,8 @@ esp_err_t WebServer::onPostChannelVolumes(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1007,7 +1016,7 @@ esp_err_t WebServer::onPostChannelVolumes(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
@@ -1058,7 +1067,8 @@ esp_err_t WebServer::onPutDelay(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1067,11 +1077,7 @@ esp_err_t WebServer::onPutDelay(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
-    if (ret != ESP_OK) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
-        return ESP_FAIL;
-    }
+    ret = self->readBody(req, buf, sizeof(buf));
     cJSON* json = cJSON_Parse(buf);
     if (!json) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
@@ -1118,7 +1124,8 @@ esp_err_t WebServer::onPutWifiMode(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1127,11 +1134,7 @@ esp_err_t WebServer::onPutWifiMode(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[64];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
-    if (ret != ESP_OK) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
-        return ESP_FAIL;
-    }
+    ret = self->readBody(req, buf, sizeof(buf));
     cJSON* json = cJSON_Parse(buf);
     if (!json) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
@@ -1160,7 +1163,8 @@ esp_err_t WebServer::onPostWifiApPassword(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1169,11 +1173,7 @@ esp_err_t WebServer::onPostWifiApPassword(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[128];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
-    if (ret != ESP_OK) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
-        return ESP_FAIL;
-    }
+    ret = self->readBody(req, buf, sizeof(buf));
     cJSON* json = cJSON_Parse(buf);
     if (!json) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
@@ -1202,7 +1202,8 @@ esp_err_t WebServer::onPutHostname(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1211,11 +1212,7 @@ esp_err_t WebServer::onPutHostname(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[128];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
-    if (ret != ESP_OK) {
-        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
-        return ESP_FAIL;
-    }
+    ret = self->readBody(req, buf, sizeof(buf));
     cJSON* json = cJSON_Parse(buf);
     if (!json) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
@@ -1260,7 +1257,8 @@ esp_err_t WebServer::onPostNetCheck(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1268,7 +1266,7 @@ esp_err_t WebServer::onPostNetCheck(httpd_req_t* req)
         httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "CSRF token missing or invalid");
         return ESP_FAIL;
     }
-    esp_err_t ret = self->m_cb->netInternetCheck();
+    ret = self->m_cb->netInternetCheck();
     if (ret != ESP_OK) {
         httpd_resp_send_500(req);
         return ESP_FAIL;
@@ -1299,7 +1297,8 @@ esp_err_t WebServer::onPostConfigImport(httpd_req_t* req)
         httpd_resp_send_500(req);
         return ESP_FAIL;
     }
-    esp_err_t ret = checkForcedPasswordChange(self, req);
+    esp_err_t ret;
+    ret =     checkForcedPasswordChange(self->m_cb, req);
     if (ret != ESP_OK) {
         return self->sendJson(req, "{\"error\":\"forced_password_change\",\"code\":403}");
     }
@@ -1308,7 +1307,7 @@ esp_err_t WebServer::onPostConfigImport(httpd_req_t* req)
         return ESP_FAIL;
     }
     char buf[2048];
-    esp_err_t ret = self->readBody(req, buf, sizeof(buf));
+    ret = self->readBody(req, buf, sizeof(buf));
     if (ret != ESP_OK) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, NULL);
         return ESP_FAIL;
