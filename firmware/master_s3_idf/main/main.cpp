@@ -17,6 +17,7 @@
 #include "driver/uart.h"
 #include "mbedtls/md.h"
 #include "mbedtls/pkcs5.h"
+#include "esp_task_wdt.h"
 
 // DSP модули
 #include "pcm_pipeline.h"
@@ -97,6 +98,7 @@ static constexpr size_t kBatchSamples = 117;
 int16_t g_txLeft[kBatchSamples];
 int16_t g_txRight[kBatchSamples];
 std::atomic<size_t> g_txCount{0};
+portMUX_TYPE g_txMux = portMUX_INITIALIZER_UNLOCKED;
 uint32_t g_txPacketId = 0;
 uint32_t g_txPackets = 0;
 
@@ -516,10 +518,11 @@ static esp_err_t factoryResetCallback(void)
     return ret;
 }
 
-static esp_err_t otaUpdateCallback(const char* url)
+static esp_err_t otaUpdateCallback(const char* url, const char* signatureHex)
 {
     ESP_LOGW(TAG, "OTA update requested via Web UI: %s", url);
-    return ota_update_start(url);
+    return ota_update_start(url, signatureHex,
+                            g_cfg.otaPublicKey[0] != '\0' ? g_cfg.otaPublicKey : nullptr);
 }
 
 static esp_err_t otaUpdateFileCallback(const uint8_t* data, size_t size, const char* signatureHex)
@@ -691,15 +694,16 @@ public:
 
             // Сабвуфер — моно, в джиттер-буфер (выдача ровным потоком в audioOutTick).
             int16_t subSample = static_cast<int16_t>(out.sub * 32767.0f);
-            subSample = g_delaySub->process(subSample);
             if (g_jitter) g_jitter->push(&subSample, 1);
 
             // TX на сателлиты: задержка каналов → накапливаем HPF-каналы L/R в батчи.
             int16_t leftSample = static_cast<int16_t>(out.left * 32767.0f);
             int16_t rightSample = static_cast<int16_t>(out.right * 32767.0f);
+            portENTER_CRITICAL(&g_txMux);
             g_txLeft[g_txCount.load()] = g_delayLeft->process(leftSample);
             g_txRight[g_txCount.load()] = g_delayRight->process(rightSample);
             g_txCount.fetch_add(1);
+            portEXIT_CRITICAL(&g_txMux);
             if (g_txCount.load() >= kBatchSamples) {
                 flushTxBatch();
             }
@@ -773,6 +777,7 @@ static void flushTxBatch()
     size_t txCount = g_txCount.exchange(0);
     if (txCount == 0) return;
     uint8_t buf[16 + 234];
+    portENTER_CRITICAL(&g_txMux);
     AudioPacketHeader hdr = {};
     hdr.magic = kMagicAudioL;
     hdr.sequence = g_txPacketId++;
@@ -800,6 +805,7 @@ static void flushTxBatch()
     n = sizeof(hdr) + payloadBytes;
     memcpy(buf, &hdr, sizeof(hdr));
     memcpy(buf + sizeof(hdr), g_txRight, payloadBytes);
+    portEXIT_CRITICAL(&g_txMux);
 
     bool hasRight = g_cfg.rightSatMac.bytes[0] || g_cfg.rightSatMac.bytes[1] ||
                     g_cfg.rightSatMac.bytes[2] || g_cfg.rightSatMac.bytes[3] ||
@@ -1023,6 +1029,15 @@ extern "C" void app_main(void)
 
     ESP_LOGI(TAG, "setup complete, entering main loop");
 
+    // Watchdog 30 с, с паникой — автоматический перезапуск при зависании цикла.
+    esp_task_wdt_config_t twdt_config = {
+        .timeout_ms = 30000,
+        .idle_core_mask = 0,
+        .trigger_panic = true,
+    };
+    esp_task_wdt_init(&twdt_config);
+    esp_task_wdt_add(NULL);
+
     // Основной цикл
     uint32_t loopCounter = 0;
     TickType_t lastWakeTime = xTaskGetTickCount();
@@ -1105,6 +1120,7 @@ extern "C" void app_main(void)
         // Отложенная запись в NVS (дебаунс 500 мс, немедленная для критических изменений)
         nvsSaveTick(nowMs);
         consoleTick();
+        esp_task_wdt_reset();
         vTaskDelayUntil(&lastWakeTime, pdMS_TO_TICKS(10));
     }
 }

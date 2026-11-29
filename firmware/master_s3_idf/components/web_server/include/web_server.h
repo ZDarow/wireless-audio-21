@@ -96,8 +96,10 @@ struct WebServerCallbacks {
     // Сброс к заводским настройкам
     esp_err_t (*factoryReset)(void);
 
-    // OTA обновление по URL (принимает URL прошивки)
-    esp_err_t (*otaUpdate)(const char* url);
+    // OTA обновление по URL (принимает URL прошивки и опциональную подпись)
+    // signatureHex: HMAC-SHA256 подпись прошивки (hex, 64 символа) или NULL если не требуется
+    // Возвращает ESP_OK если обновление начато успешно
+    esp_err_t (*otaUpdate)(const char* url, const char* signatureHex);
 
     // OTA обновление через загрузку файла (принимает бинарный образ прошивки в теле запроса)
     // signatureHex: Ed25519 подпись прошивки (hex, 128 символов) или NULL если подпись не требуется

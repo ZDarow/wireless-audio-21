@@ -78,34 +78,52 @@ static size_t encode_dns_name(uint8_t *buf, size_t bufSize, const char *name)
     return off;
 }
 
-// Вспомогательная функция: декодировать DNS имя (с поддержкой сжатия)
+// Вспомогательная функция: декодировать DNS имя (с поддержкой сжатия 0xC0xx).
+// Возвращает длину, записанную в out (без нуль-терминатора), и через pEndOff
+// итоговое смещение в buf. depth ограничивает рекурсию (защита от циклов).
 static size_t decode_dns_name(const uint8_t *buf, size_t bufSize, size_t off,
-                              char *out, size_t outSize)
+                              char *out, size_t outSize, size_t *pEndOff, int depth)
 {
+    if (depth > 8) {
+        if (pEndOff) *pEndOff = off;
+        return 0;
+    }
     size_t outOff = 0;
     bool first = true;
     while (off < bufSize) {
         uint8_t len = buf[off++];
-        if (len == 0) break;
+        if (len == 0) {
+            if (pEndOff) *pEndOff = off;
+            return outOff;
+        }
         if ((len & 0xC0) == 0xC0) {
-            // Сжатая ссылка
-            if (off >= bufSize) break;
+            // Сжатая ссылка (pointer)
+            if (off >= bufSize) {
+                if (pEndOff) *pEndOff = off;
+                return outOff;
+            }
             size_t ptr = ((len & 0x3F) << 8) | buf[off++];
-            // Рекурсивно декодируем по указателю (ограничим глубину)
-            // Для простоты не рекурсируем, просто пропускаем
-            break;
+            size_t tailLen = decode_dns_name(buf, bufSize, ptr,
+                                             out + outOff, outSize - outOff,
+                                             pEndOff, depth + 1);
+            outOff += tailLen;
+            if (pEndOff) *pEndOff = off;
+            return outOff;
         }
         if (!first && outOff + 1 < outSize) out[outOff++] = '.';
         first = false;
-        if (off + len > bufSize) break;
+        if (off + len > bufSize) {
+            if (pEndOff) *pEndOff = off;
+            return outOff;
+        }
         if (outOff + len < outSize) {
             memcpy(out + outOff, buf + off, len);
             outOff += len;
         }
         off += len;
     }
-    if (outOff < outSize) out[outOff] = 0;
-    return off;
+    if (pEndOff) *pEndOff = off;
+    return outOff;
 }
 
 // Отправить mDNS ответ
@@ -187,12 +205,12 @@ static void mdns_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p,
 
     size_t off = sizeof(struct DnsHeader);
 
-    // Декодируем имя запроса
+    // Декодируем имя запроса (с поддержкой сжатия)
     char queryName[256];
-    decode_dns_name(data, p->len, off, queryName, sizeof(queryName));
-    // Пропускаем имя
-    while (off < p->len && data[off] != 0) off++;
-    off++;  // нуль-терминатор имени
+    size_t nameEnd = off;
+    size_t qnameLen = decode_dns_name(data, p->len, off, queryName, sizeof(queryName), &nameEnd, 0);
+    queryName[qnameLen] = '\0';
+    off = nameEnd;
     if (off + 4 > p->len) {
         pbuf_free(p);
         return;
@@ -351,6 +369,9 @@ esp_err_t mdns_raw_init(esp_netif_t* netif, const char* hostname)
         s_pcb = nullptr;
         return ESP_FAIL;
     }
+
+    // TTL=1 для mDNS (локальная сеть, RFC 6762)
+    udp_set_multicast_ttl(s_pcb, 1);
 
     // Присоединяемся к multicast группе 224.0.0.251
     ip4_addr_t multicastAddr;

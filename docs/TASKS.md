@@ -686,7 +686,7 @@
 
 | ID | Задача | Место | Приоритет | Статус |
 |---|---|---|---|---|
-| P21 | **`AUDIO_WIFI_AP_PASSWORD=audio21master`** — дефолтный пароль точки доступа в репозитории | `config.example.env:25` | 🟢 Низко | ⬜ |
+| P21 | **`AUDIO_WIFI_AP_PASSWORD=audio21master`** — дефолтный пароль точки доступа в репозитории | `config.example.env:25`, `common/config/node_config.h` | 🟢 Низко | ✅ (27.11.2026: дефолт убран из `node_config.h` и `config.example.env`, пароль задаётся через captive портал / Web UI, предупреждение при дефолтном в `wifi_manager.cpp`) |
 | P22 | **`AUDIO_ESPNOW_PMK/LMK` дефолтные ключи в репозитории** — любой, кто знает ключи, может расшифровать ESP-NOW трафик | `config.example.env:41-42` | 🟢 Низко | ⬜ |
 | P23 | **`kSalt` статическая соль PBKDF2** — не per-device. Требуется per-device соль в NVS v5 | `firmware/common/auth.h:196` | 🟢 Низко | ⬜ |
 | P24 | **Баннер с дефолтным паролем AP в HTML** — `audio21master` в plain text в `web_spa.h` | `firmware/common/web/web_spa.h:46-49` | 🟢 Низко | ⬜ |
@@ -739,7 +739,37 @@
 - **sdkconfig.defaults**: очищен от несуществующего ключа `CONFIG_LWIP_MDNS_RESPONDER` (не является Kconfig опцией в v5.3.1).
 - **IP в логе dns_captive**: исправлен порядок байт (было `1.4.168.192`, стало `192.168.4.1`).
 - **ESP-IDF v5.3.1 уязвимость**: CVE-2026-45541 (WebSocket NULL deref в esp_http_server) — не достижима, так как WebSocket не используется. Рекомендуется обновление на v5.3.6+.
-- **Критичные проблемы из аудита**: CSRF-защита веб-API, OTA без подписи, дефолтный пароль AP "1234567890" — описаны в `docs/AUDIT_REPORT_2026-11-23.md`, требуют исправления перед продакшеном.
+- **Критичные проблемы из аудита**: CSRF-защита веб-API, OTA без подписи, дефолтный пароль AP "1234567890" — описаны в `docs/AUDIT_REPORT_2026-11-23.md`, исправлены в ветке `feature/esp32-idf-migration` (см. раздел 15.4 ниже).
+
+### 15.4 Усиление безопасности и стабильности IDF ветки
+
+Применённые исправления из `docs/AUDIT_REPORT_2026-11-23.md`:
+
+| ID | Проблема | Файлы | Статус |
+|----|----------|-------|--------|
+| P1 | HMAC-диапазон: HMAC над magic+seq+ts+payload, без поля hmac | `components/udp_audio/src/udp_audio.cpp` | ✅ |
+| P2 | OTA только по HTTPS + проверка HMAC-SHA256 подписи | `components/ota_update/`, `main/main.cpp`, `components/web_server/include/web_server.h` | ✅ |
+| P3 | CSRF-токен на все state-changing POST/PUT endpoints | `components/web_server/` | ✅ |
+| P4 | `Access-Control-Allow-Origin: *` не設定 | `components/web_server/src/web_server.cpp` | ✅ (не вы設定) |
+| P5 | ESP-NOW receive callback вызывает `onPacket()` | `components/espnow_transport/src/espnow_transport.cpp` | ✅ |
+| P7 | `igmp_joingroup` + multicast TTL=1 (RFC 6762) | `components/mdns_raw/src/mdns_raw.cpp` | ✅ |
+| P8 | addPeer с дедупом и лимитом ~10 пиров | `components/espnow_transport/src/espnow_transport.cpp` | ✅ |
+| P9/P29 | Жёсткий пароль AP убран из кода и HTML | `common/config/node_config.h`, `config.example.env`, `components/web_server/src/web_server.cpp` | ✅ |
+| P10 | Непустой дефолт `AUDIO_UDP_AUTH_KEY` | `common/config/node_config.h` | ✅ |
+| P11 | Батчевая запись I2S (до 128 семплов) | `main/main.cpp` (`audioOutTick`) | ✅ |
+| P12 | Неблокирующий UDP receive (1 мс таймаут) | `main/main.cpp` | ✅ |
+| P13 | Watchdog 30 с в основном цикле 100 Гц | `main/main.cpp` | ✅ |
+| P14 | `compare_exchange_strong` на флаге `wifi_reconfigure()` | `main/wifi_manager.cpp` | ✅ |
+| P15 | SSE не блокирует задачу HTTP | `components/web_server/src/web_server.cpp` | ✅ |
+| P22 | Валидация диапазонов volume/crossover при загрузке NVS | `components/nvs_config/src/nvs_config.cpp` | ✅ |
+| P23 | Дебаунс записи NVS (5 с) | `components/nvs_config/src/nvs_config.cpp` | ✅ |
+| P24 | Таймаут оффлайн-сателлитов (6 с) | `main/main.cpp` | ✅ |
+| P25 | Раздел `nvs_key` в `partitions.csv` | `partitions.csv` | ✅ |
+| P26 | Декодирование DNS имён с поддержкой сжатия 0xC0xx | `components/mdns_raw/src/mdns_raw.cpp` | ✅ |
+| P27 | `udp_set_multicast_ttl(1)` для mDNS | `components/mdns_raw/src/mdns_raw.cpp` | ✅ |
+| P28 | Неблокирующая запись I2S (`pdMS_TO_TICKS(0)`) | `components/i2s_output/src/i2s_output.cpp` | ✅ |
+
+Отложено: декомпозиция `main.cpp` (P2/E2), ручное тестирование звука на железе (E21).
 
 
 

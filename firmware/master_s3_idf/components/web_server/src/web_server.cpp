@@ -693,13 +693,17 @@ esp_err_t WebServer::onPostOta(httpd_req_t* req)
     }
 
     const char* url = urlItem->valuestring;
+
+    cJSON* sigItem = cJSON_GetObjectItemCaseSensitive(json, "signature");
+    const char* signature = sigItem && cJSON_IsString(sigItem) ? sigItem->valuestring : nullptr;
+
     cJSON_Delete(json);
 
     // Отправляем ответ перед началом OTA
     self->sendJson(req, "{\"ok\":true, \"ota\":true}");
     vTaskDelay(pdMS_TO_TICKS(100));
 
-    ret = self->m_cb->otaUpdate(url);
+    ret = self->m_cb->otaUpdate(url, signature);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "OTA callback failed: %s", esp_err_to_name(ret));
     }
@@ -1631,11 +1635,11 @@ saveBtn.addEventListener('click', async () => {
   saveBtn.textContent = 'Сохранение...';
   showToast('Подключение к сети...');
 
-  const body = {
-    mode: mode,
-    apSsid: 'Audio21-Master',
-    apPassword: 'audio21master',
-    staSsid: ssid,
+    const body = {
+      mode: mode,
+      apSsid: 'Audio21-Master',
+      apPassword: '',
+      staSsid: ssid,
     staPassword: password,
     staDhcp: dhcp ? 'true' : 'false'
   };
@@ -2240,6 +2244,7 @@ setInterval(loadStatus, 3000);
 esp_err_t WebServer::sendJson(httpd_req_t* req, const char* json)
 {
     httpd_resp_set_type(req, "application/json");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     esp_err_t ret = httpd_resp_send(req, json, strlen(json));
     if (ret != ESP_OK) {
         ESP_LOGW(TAG, "sendJson failed: %s", esp_err_to_name(ret));

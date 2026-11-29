@@ -339,10 +339,15 @@ esp_err_t wifi_init(void)
 }
 esp_err_t wifi_reconfigure(void)
 {
+    esp_err_t ret = ESP_OK;
     ESP_LOGW(TAG, "Wi-Fi reconfiguration requested");
 
-    // Устанавливаем флаг переконфигурации — основной цикл не должен использовать сеть
-    g_wifi_reconfiguring.store(true);
+    // Защита от race condition: не запускать переконфигурацию дважды параллельно
+    bool expected = false;
+    if (!g_wifi_reconfiguring.compare_exchange_strong(expected, true)) {
+        ESP_LOGW(TAG, "Wi-Fi reconfiguration already in progress");
+        return ESP_ERR_INVALID_STATE;
+    }
 
     // Проверяем, был ли Wi-Fi инициализирован
     if (!g_wifi_inited) {
@@ -351,144 +356,170 @@ esp_err_t wifi_reconfigure(void)
         return ESP_OK;
     }
 
-    // Останавливаем Wi-Fi
-    esp_err_t ret = esp_wifi_stop();
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "esp_wifi_stop failed: %s", esp_err_to_name(ret));
-        return ret;
-    }
-
-    // Останавливаем captive DNS и mDNS перед изменением IP
-    dns_captive_stop();
-    mdns_raw_deinit();
-
-    // Сбрасываем флаги подключения
-    g_staIpAddr[0] = '\0';
-    g_sta_connecting = false;
-    g_leftOnline = false;
-    g_rightOnline = false;
-
-    // Настраиваем режим в зависимости от конфига.
-    wifi_mode_t mode;
-    switch (g_cfg.wifiMode) {
-        case WifiMode::ApDirect:
-            mode = WIFI_MODE_AP;
+    // Оборачиваем тело в do-while для корректной обработки ошибок без goto
+    // (избегаем прыжка через инициализацию локальных переменных в C++)
+    do {
+        // Останавливаем Wi-Fi
+        ret = esp_wifi_stop();
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "esp_wifi_stop failed: %s", esp_err_to_name(ret));
             break;
-        case WifiMode::Sta:
-            mode = WIFI_MODE_STA;
+        }
+
+        // Останавливаем captive DNS и mDNS перед изменением IP
+        dns_captive_stop();
+        mdns_raw_deinit();
+
+        // Сбрасываем флаги подключения
+        g_staIpAddr[0] = '\0';
+        g_sta_connecting = false;
+        g_leftOnline = false;
+        g_rightOnline = false;
+
+        // Настраиваем режим в зависимости от конфига.
+        wifi_mode_t mode;
+        switch (g_cfg.wifiMode) {
+            case WifiMode::ApDirect:
+                mode = WIFI_MODE_AP;
+                break;
+            case WifiMode::Sta:
+                mode = WIFI_MODE_STA;
+                break;
+            case WifiMode::ApSta:
+            default:
+                mode = WIFI_MODE_APSTA;
+                break;
+        }
+
+        ret = esp_wifi_set_mode(mode);
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "esp_wifi_set_mode failed: %s", esp_err_to_name(ret));
             break;
-        case WifiMode::ApSta:
-        default:
-            mode = WIFI_MODE_APSTA;
-            break;
-    }
+        }
 
-    ESP_ERROR_CHECK(esp_wifi_set_mode(mode));
+        // --- AP настройка (для ApDirect и ApSta) ---
+        if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) {
+            esp_netif_create_default_wifi_ap();
+            wifi_config_t ap_config = {};
+            strcpy((char*)ap_config.ap.ssid, g_cfg.wifiApSsid);
+            strcpy((char*)ap_config.ap.password, g_cfg.wifiApPassword);
+            ap_config.ap.ssid_len = (uint8_t)strlen(g_cfg.wifiApSsid);
+            ap_config.ap.channel = 6;
+            ap_config.ap.authmode = WIFI_AUTH_WPA_WPA2_PSK;
+            ap_config.ap.ssid_hidden = 0;
+            ap_config.ap.max_connection = 4;
+            ap_config.ap.beacon_interval = 100;
+            ret = esp_wifi_set_config(WIFI_IF_AP, &ap_config);
+            if (ret != ESP_OK) {
+                ESP_LOGE(TAG, "esp_wifi_set_config AP failed: %s", esp_err_to_name(ret));
+                break;
+            }
+            ESP_LOGI(TAG, "Wi-Fi AP '%s' configured", g_cfg.wifiApSsid);
+            log_default_password_warning();
+        }
 
-    // --- AP настройка (для ApDirect и ApSta) ---
-    if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) {
-        esp_netif_create_default_wifi_ap();
-        wifi_config_t ap_config = {};
-        strcpy((char*)ap_config.ap.ssid, g_cfg.wifiApSsid);
-        strcpy((char*)ap_config.ap.password, g_cfg.wifiApPassword);
-        ap_config.ap.ssid_len = (uint8_t)strlen(g_cfg.wifiApSsid);
-        ap_config.ap.channel = 6;
-        ap_config.ap.authmode = WIFI_AUTH_WPA_WPA2_PSK;
-        ap_config.ap.ssid_hidden = 0;
-        ap_config.ap.max_connection = 4;
-        ap_config.ap.beacon_interval = 100;
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_config));
-        ESP_LOGI(TAG, "Wi-Fi AP '%s' configured", g_cfg.wifiApSsid);
-        log_default_password_warning();
-    }
+        // --- STA настройка (для Sta и ApSta) ---
+        if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
+            esp_netif_create_default_wifi_sta();
+            wifi_config_t sta_config = {};
+            strcpy((char*)sta_config.sta.ssid, g_cfg.wifiSsid);
+            strcpy((char*)sta_config.sta.password, g_cfg.wifiPassword);
+            sta_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+            sta_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+            sta_config.sta.pmf_cfg.capable = false;
+            sta_config.sta.pmf_cfg.required = false;
+            ret = esp_wifi_set_config(WIFI_IF_STA, &sta_config);
+            if (ret != ESP_OK) {
+                ESP_LOGE(TAG, "esp_wifi_set_config STA failed: %s", esp_err_to_name(ret));
+                break;
+            }
+            ESP_LOGI(TAG, "Wi-Fi STA connecting to SSID=%s (PMF disabled)", g_cfg.wifiSsid);
 
-    // --- STA настройка (для Sta и ApSta) ---
-    if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
-        esp_netif_create_default_wifi_sta();
-        wifi_config_t sta_config = {};
-        strcpy((char*)sta_config.sta.ssid, g_cfg.wifiSsid);
-        strcpy((char*)sta_config.sta.password, g_cfg.wifiPassword);
-        sta_config.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
-        sta_config.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
-        sta_config.sta.pmf_cfg.capable = false;
-        sta_config.sta.pmf_cfg.required = false;
-        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_config));
-        ESP_LOGI(TAG, "Wi-Fi STA connecting to SSID=%s (PMF disabled)", g_cfg.wifiSsid);
-
-        // Статический IP для STA (если DHCP отключён)
-        if (!g_cfg.wifiStaDhcp) {
-            esp_netif_t* sta_netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-            if (sta_netif) {
-                esp_netif_dhcps_stop(sta_netif);
-                esp_netif_ip_info_t ip_info = {};
-                ip_info.ip.addr = ipaddr_addr(g_cfg.wifiStaIp);
-                ip_info.gw.addr = ipaddr_addr(g_cfg.wifiStaGateway);
-                ip_info.netmask.addr = ipaddr_addr(g_cfg.wifiStaNetmask);
-                esp_netif_set_ip_info(sta_netif, &ip_info);
-                esp_netif_dns_info_t dns_info;
-                dns_info.ip.u_addr.ip4.addr = ipaddr_addr(g_cfg.wifiStaDns);
-                dns_info.ip.type = IPADDR_TYPE_V4;
-                esp_netif_set_dns_info(sta_netif, ESP_NETIF_DNS_MAIN, &dns_info);
-                ESP_LOGI(TAG, "Static IP configured: %s/%s gw=%s dns=%s",
-                         g_cfg.wifiStaIp, g_cfg.wifiStaNetmask,
-                         g_cfg.wifiStaGateway, g_cfg.wifiStaDns);
+            // Статический IP для STA (если DHCP отключён)
+            if (!g_cfg.wifiStaDhcp) {
+                esp_netif_t* sta_netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+                if (sta_netif) {
+                    esp_netif_dhcps_stop(sta_netif);
+                    esp_netif_ip_info_t ip_info = {};
+                    ip_info.ip.addr = ipaddr_addr(g_cfg.wifiStaIp);
+                    ip_info.gw.addr = ipaddr_addr(g_cfg.wifiStaGateway);
+                    ip_info.netmask.addr = ipaddr_addr(g_cfg.wifiStaNetmask);
+                    esp_netif_set_ip_info(sta_netif, &ip_info);
+                    esp_netif_dns_info_t dns_info;
+                    dns_info.ip.u_addr.ip4.addr = ipaddr_addr(g_cfg.wifiStaDns);
+                    dns_info.ip.type = IPADDR_TYPE_V4;
+                    esp_netif_set_dns_info(sta_netif, ESP_NETIF_DNS_MAIN, &dns_info);
+                    ESP_LOGI(TAG, "Static IP configured: %s/%s gw=%s dns=%s",
+                             g_cfg.wifiStaIp, g_cfg.wifiStaNetmask,
+                             g_cfg.wifiStaGateway, g_cfg.wifiStaDns);
+                }
             }
         }
-    }
 
-    ESP_ERROR_CHECK(esp_wifi_start());
-
-    // Сканируем сети (неблокирующе) для Web UI.
-    if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
-        wifi_scan_config_t scan_cfg = {};
-        scan_cfg.ssid = NULL;
-        scan_cfg.bssid = NULL;
-        scan_cfg.channel = 0;
-        scan_cfg.show_hidden = true;
-        esp_wifi_scan_start(&scan_cfg, /*blocking=*/false);
-    }
-
-    // Подключаемся к STA сети (если режим включает STA).
-    if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
-        g_sta_connecting = true;
-        g_sta_connect_start_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
-        ESP_ERROR_CHECK(esp_wifi_connect());
-    }
-
-    // NAPT для APSTA репитера.
-    if (mode == WIFI_MODE_APSTA) {
-        enable_napt();
-    }
-
-    // Запускаем captive DNS для AP интерфейса.
-    esp_netif_t *ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
-    if (ap_netif) {
-        esp_netif_ip_info_t ip_info;
-        if (esp_netif_get_ip_info(ap_netif, &ip_info) == ESP_OK) {
-            dns_captive_start(ip_info.ip.addr);
-            ESP_LOGI(TAG, "Captive DNS restarted, responding with " IPSTR, IP2STR(&ip_info.ip));
+        ret = esp_wifi_start();
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "esp_wifi_start failed: %s", esp_err_to_name(ret));
+            break;
         }
-    }
 
-    // Запускаем mDNS.
-    esp_netif_t *mdns_netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-    if (!mdns_netif) {
-        mdns_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
-    }
-    if (mdns_netif) {
-        ret = mdns_raw_init(mdns_netif, g_cfg.hostname);
-        if (ret == ESP_OK) {
-            ret = mdns_raw_add_service("_http", "tcp", 80,
-                                       "Wireless Audio 2.1 Master");
+        // Сканируем сети (неблокирующе) для Web UI.
+        if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
+            wifi_scan_config_t scan_cfg = {};
+            scan_cfg.ssid = NULL;
+            scan_cfg.bssid = NULL;
+            scan_cfg.channel = 0;
+            scan_cfg.show_hidden = true;
+            esp_wifi_scan_start(&scan_cfg, /*blocking=*/false);
         }
-    }
 
-    ESP_LOGI(TAG, "Wi-Fi reconfigured: mode=%s, SSID=%s",
-             g_cfg.wifiMode == WifiMode::ApDirect ? "ap" :
-             g_cfg.wifiMode == WifiMode::Sta ? "sta" : "apsta",
-             g_cfg.wifiApSsid);
+        // Подключаемся к STA сети (если режим включает STA).
+        if (mode == WIFI_MODE_STA || mode == WIFI_MODE_APSTA) {
+            g_sta_connecting = true;
+            g_sta_connect_start_ms = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+            ret = esp_wifi_connect();
+            if (ret != ESP_OK) {
+                ESP_LOGE(TAG, "esp_wifi_connect failed: %s", esp_err_to_name(ret));
+                g_sta_connecting = false;
+                break;
+            }
+        }
+
+        // NAPT для APSTA репитера.
+        if (mode == WIFI_MODE_APSTA) {
+            enable_napt();
+        }
+
+        // Запускаем captive DNS для AP интерфейса.
+        esp_netif_t *ap_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+        if (ap_netif) {
+            esp_netif_ip_info_t ip_info;
+            if (esp_netif_get_ip_info(ap_netif, &ip_info) == ESP_OK) {
+                dns_captive_start(ip_info.ip.addr);
+                ESP_LOGI(TAG, "Captive DNS restarted, responding with " IPSTR, IP2STR(&ip_info.ip));
+            }
+        }
+
+        // Запускаем mDNS.
+        esp_netif_t *mdns_netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+        if (!mdns_netif) {
+            mdns_netif = esp_netif_get_handle_from_ifkey("WIFI_AP_DEF");
+        }
+        if (mdns_netif) {
+            ret = mdns_raw_init(mdns_netif, g_cfg.hostname);
+            if (ret == ESP_OK) {
+                ret = mdns_raw_add_service("_http", "tcp", 80,
+                                           "Wireless Audio 2.1 Master");
+            }
+        }
+
+        ESP_LOGI(TAG, "Wi-Fi reconfigured: mode=%s, SSID=%s",
+                 g_cfg.wifiMode == WifiMode::ApDirect ? "ap" :
+                 g_cfg.wifiMode == WifiMode::Sta ? "sta" : "apsta",
+                 g_cfg.wifiApSsid);
+    } while (0);
+
     g_wifi_reconfiguring.store(false);
-    return ESP_OK;
+    return ret;
 }
 
 

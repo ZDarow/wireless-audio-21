@@ -102,21 +102,15 @@ esp_err_t I2sOutput::write(const int16_t* data, size_t samples, uint32_t timeout
         return ESP_ERR_INVALID_STATE;
     }
 
-size_t bytesWritten = 0;
-    esp_err_t ret = ESP_OK;
-    // Повторная попытка при таймауте (underrun)
-    for (int retry = 0; retry < 2; retry++) {
-        ret = i2s_channel_write(m_txHandle, data, samples * sizeof(int16_t),
-                                &bytesWritten, pdMS_TO_TICKS(timeoutMs));
-        if (ret == ESP_OK) break;
-        if (ret == ESP_ERR_TIMEOUT) {
-        } else {
-            ESP_LOGE(TAG, "i2s_channel_write failed: %s", esp_err_to_name(ret));
-            return ret;
-        }
-    }
+    size_t bytesWritten = 0;
+    // Неблокирующая запись (timeout=0) — не стопорим основной цикл при переполнении DMA.
+    esp_err_t ret = i2s_channel_write(m_txHandle, data, samples * sizeof(int16_t),
+                                      &bytesWritten, pdMS_TO_TICKS(0));
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "i2s_channel_write failed after retries: %s", esp_err_to_name(ret));
+        if (ret == ESP_ERR_TIMEOUT) {
+            return ESP_OK; // underrun — семплы потеряны, но цикл не блокируется
+        }
+        ESP_LOGE(TAG, "i2s_channel_write failed: %s", esp_err_to_name(ret));
         return ret;
     }
 

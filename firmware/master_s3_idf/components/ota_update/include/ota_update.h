@@ -12,8 +12,11 @@ extern "C" {
 // Запустить OTA обновление по указанному URL.
 // Блокирующий вызов: возвращает ESP_OK при успешном обновении,
 // иначе код ошибки ESP-IDF.
+// signatureHex — опциональная HMAC-SHA256 подпись образа (64 hex-символа).
+// publicKeyHex — опциональный HMAC ключ для верификации подписи (hex).
+// Если publicKey задан, подпись обязательна; при отсутствии/неверной подписи — отказ.
 // После успешного обновления устройство перезагружается автоматически.
-esp_err_t ota_update_start(const char *url);
+esp_err_t ota_update_start(const char *url, const char *signatureHex, const char *publicKeyHex);
 
 #ifdef __cplusplus
 }

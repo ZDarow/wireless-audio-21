@@ -53,7 +53,7 @@ static inline size_t strlcpy(char* dst, const char* src, size_t size) {
 #define AUDIO_WIFI_AP_SSID "Audio21-Master"
 #endif
 #ifndef AUDIO_WIFI_AP_PASSWORD
-#define AUDIO_WIFI_AP_PASSWORD "audio21master"
+#define AUDIO_WIFI_AP_PASSWORD ""
 #endif
 #ifndef AUDIO_HOSTNAME
 #define AUDIO_HOSTNAME "audio-master"
@@ -79,7 +79,7 @@ static inline size_t strlcpy(char* dst, const char* src, size_t size) {
 // аутентификация отключена, принимаются только неаутентифицированные пакеты
 // (магия 0xA210).
 #ifndef AUDIO_UDP_AUTH_KEY
-#define AUDIO_UDP_AUTH_KEY ""
+#define AUDIO_UDP_AUTH_KEY "audio21-udp-key"
 #endif
 
 // Проверка интернета (ТЗ_Веб §7)

@@ -99,8 +99,8 @@ esp_err_t NvsConfig::load(NodeConfig& cfg)
     len = sizeof(cfg.wifiApPassword);
     ret = nvs_get_str(m_handle, kKeyWifiApPassword, cfg.wifiApPassword, &len);
     if (ret != ESP_OK) {
-        strncpy(cfg.wifiApPassword, "Audio21-2026", sizeof(cfg.wifiApPassword) - 1);
-        cfg.wifiApPassword[sizeof(cfg.wifiApPassword) - 1] = '\0';
+        // Пустой пароль — пользователь должен задать свой через captive портал / Web UI
+        cfg.wifiApPassword[0] = '\0';
     }
 
     len = sizeof(cfg.hostname);
